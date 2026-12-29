@@ -6,6 +6,8 @@ import android.widget.Button
 import android.widget.LinearLayout
 import com.shilapi.xcertplay.host.R
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -18,6 +20,16 @@ import org.robolectric.shadows.ShadowAlertDialog
 @Config(sdk = [33], qualifiers = "en", manifest = Config.NONE)
 class FrameRateSettingTest {
     private val activity = Robolectric.buildActivity(DiPlayActivity::class.java).get()
+
+    @Test fun videoDefaultsToSixtyFpsAndLowLatencyUnlessExplicitlyChanged() {
+        assertEquals(60, AirPlayPersistence.loadFps(activity))
+        assertTrue(AirPlayPersistence.loadLowLatencyDecoder(activity))
+
+        AirPlayPersistence.saveFps(activity, 30)
+        AirPlayPersistence.saveLowLatencyDecoder(activity, false)
+        assertEquals(30, AirPlayPersistence.loadFps(activity))
+        assertFalse(AirPlayPersistence.loadLowLatencyDecoder(activity))
+    }
 
     @Test fun aRateFromTheCarPlayMenuIsShownAndThirtyCanBeChosenFromIt() {
         AirPlayPersistence.saveFps(activity, 45)
