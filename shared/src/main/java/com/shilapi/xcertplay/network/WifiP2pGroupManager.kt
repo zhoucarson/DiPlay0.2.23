@@ -208,6 +208,7 @@ class WifiP2pGroupManager(
                     P2pHotspotConflict.failure(Build.VERSION.SDK_INT, CarHotspotStatus.isEnabled(appContext), rejection)
                         ?.also { diagnostic("Wi-Fi P2P refused beside the car hotspot replyMs=${rejection.replyMillis}; not asking again") }
                 },
+                legacyHotspotOn = { if (legacyChannels) CarHotspotStatus.isEnabled(appContext) else null },
                 request = { selection ->
                     ensureStartActive(attempt)
                     if (remainingNanos(deadlineNanos) == 0L) throw IOException("Wi-Fi Direct startup timed out")

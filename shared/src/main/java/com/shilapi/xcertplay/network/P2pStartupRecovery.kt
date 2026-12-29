@@ -121,6 +121,7 @@ internal object P2pStartupRecovery {
         bandRequests: Boolean = true,
         fiveGhz: Boolean = true,
         busyCause: (P2pCreateRejected) -> IOException? = { null },
+        legacyHotspotOn: () -> Boolean? = { null },
         request: (P2pCreationRequest) -> Unit,
     ): P2pCreationRequest {
         val modes = plan(stationFrequency, preferred, preferredChannel, bandRequests, fiveGhz)
@@ -171,6 +172,11 @@ internal object P2pStartupRecovery {
                         }
                         else -> if (preferredChannel != WifiP2pChannels.AUTO) {
                             throw P2pChannelUnavailableException(preferredChannel, failure.message.orEmpty(), failure)
+                        } else if (failure.reason == WifiP2pManager.ERROR && legacyHotspotOn() == true) {
+                            // Legacy drivers can reject every channel, including the system default,
+                            // when tethering occupies the group interface. Never preempt a fallback.
+                            throw WirelessStartupException(WirelessStartupFailure.WIFI_DIRECT_BESIDE_HOTSPOT,
+                                "Wi-Fi Direct creation failed with the car hotspot on").apply { initCause(failure) }
                         } else throw failure
                     }
                 }

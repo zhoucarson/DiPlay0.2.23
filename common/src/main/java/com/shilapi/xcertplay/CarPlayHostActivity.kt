@@ -32,6 +32,8 @@ import android.graphics.drawable.LayerDrawable
 import android.media.MediaCodecList
 import android.media.MediaFormat
 import android.net.Uri
+import android.net.wifi.p2p.WifiP2pInfo
+import android.net.wifi.p2p.WifiP2pManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -174,6 +176,18 @@ open class CarPlayHostActivity : ComponentActivity() {
     private var connectionInstructionsView: TextView? = null
     private var connectionHelpView: TextView? = null
     private var wifiRecoveryButton: View? = null
+    // A legacy group can outlive a reinstall. Wait for Android to release an unverified
+    // group instead of taking it from another app. Startup checks ownership again.
+    private val groupReleasedReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action != WifiP2pManager.WIFI_P2P_CONNECTION_CHANGED_ACTION ||
+                wifiRecoveryButton?.visibility != View.VISIBLE || !wirelessEnabled || isInitialStickyBroadcast) return
+            val info = androidx.core.content.IntentCompat.getParcelableExtra(
+                intent, WifiP2pManager.EXTRA_WIFI_P2P_INFO, WifiP2pInfo::class.java,
+            ) ?: return
+            if (!info.groupFormed) restartCarPlay(getString(R.string.connecting_to_your_iphone))
+        }
+    }
     private var reconnectAttempts = 0
     private val siriKey = WheelSiriKey()
     private val siriKeyPresses = WheelKeyPresses()
@@ -979,9 +993,12 @@ open class CarPlayHostActivity : ComponentActivity() {
             return
         }
         val bluetoothState = IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED)
+        val groupState = IntentFilter(WifiP2pManager.WIFI_P2P_CONNECTION_CHANGED_ACTION)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(groupReleasedReceiver, groupState, Context.RECEIVER_NOT_EXPORTED)
             registerReceiver(bluetoothOnReceiver, bluetoothState, Context.RECEIVER_NOT_EXPORTED)
         } else {
+            registerReceiver(groupReleasedReceiver, groupState)
             registerReceiver(bluetoothOnReceiver, bluetoothState)
         }
         NavigationWidgetUpdater.attach(applicationContext)
@@ -2140,6 +2157,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         }
         CarPlayScreen.destroyed(this)
         runCatching { unregisterReceiver(bluetoothOnReceiver) }
+        runCatching { unregisterReceiver(groupReleasedReceiver) }
         mainHandler.removeCallbacks(hideTemporarySystemBars)
         // Queued icon work still finishes, so a discarded icon edit is not lost.
         iconExecutor.shutdown()
@@ -6734,6 +6752,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         reconnectScheduled = false
         reconnectWaitsForBluetooth = false
         startupRetryButton?.visibility = View.GONE
+        wifiRecoveryButton?.visibility = View.GONE
         appendLog(reason)
         clearDisplayTransition()
         activeScreenStreamTypes.clear()

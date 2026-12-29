@@ -7,6 +7,35 @@ import org.junit.Test
 import java.io.IOException
 
 class P2pStartupRecoveryTest {
+    @Test fun legacyHotspotConflictIsReportedOnlyAfterAutomaticFallbacksFail() {
+        val attempted = mutableListOf<P2pCreationRequest>()
+        val rejection = P2pCreateRejected(WifiP2pManager.ERROR, "generic error", 4)
+        val failure = assertThrows(WirelessStartupException::class.java) {
+            P2pStartupRecovery.create(5785, {}, bandRequests = false, legacyHotspotOn = { true }) {
+                attempted += it
+                throw rejection
+            }
+        }
+        assertEquals(P2pStartupRecovery.plan(5785, bandRequests = false), attempted)
+        assertEquals(WirelessStartupFailure.WIFI_DIRECT_BESIDE_HOTSPOT, failure.reason)
+        assertFalse(failure.reason.retryable)
+        assertSame(rejection, failure.cause)
+    }
+
+    @Test fun legacyHotspotDoesNotBlockFallbackOrOverrideUnknownState() {
+        val result = P2pStartupRecovery.create(5785, {}, bandRequests = false, legacyHotspotOn = { true }) {
+            if (it.frequencyMHz != 2437) throw P2pCreateRejected(WifiP2pManager.ERROR, "rejected")
+        }
+        assertEquals(2437, result.frequencyMHz)
+        for (state in listOf(false, null)) {
+            assertThrows(P2pCreateRejected::class.java) {
+                P2pStartupRecovery.create(5785, {}, bandRequests = false, legacyHotspotOn = { state }) {
+                    throw P2pCreateRejected(WifiP2pManager.ERROR, "rejected")
+                }
+            }
+        }
+    }
+
     @Test fun manualChannelOverridesStationAndRememberedConfiguration() {
         val remembered = P2pCreationRequest(P2pCreationMode.SYSTEM_DEFAULT)
         for ((channel, frequency) in listOf(1 to 2412, 6 to 2437, 11 to 2462,

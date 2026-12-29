@@ -26,6 +26,39 @@ class VideoStatsTest {
 
     @Before fun resetSharedTouchProbe() { TouchLatencyProbe.maxSendNs = 0 }
 
+    @Test fun peakTouchReportsBothGapsForTheSameFrameAndResets() {
+        val main = VideoStats { clock }
+        main.onReceived(100, clock + iphoneClockAhead, clock)
+        TouchLatencyProbe.onTouchSent(clock, ms)
+        clock += 1700 * ms
+        main.onReceived(100, clock + iphoneClockAhead - 20 * ms, clock)
+        TouchLatencyProbe.onTouchSent(clock, ms)
+        clock += 40 * ms
+        main.onReceived(100, clock + iphoneClockAhead, clock)
+        clock += 5000 * ms
+        val line = main.logIfDue()!!
+        assertTrue(line, line.contains("touchSenderGap=1680ms touchReceiveGap=1700ms"))
+        main.onReceived(100, clock + iphoneClockAhead, clock)
+        clock += 5000 * ms
+        assertFalse(main.logIfDue()!!.contains("touchSenderGap"))
+    }
+
+    @Test fun secondaryReportBeforeMainPreservesTouchSendPeak() {
+        val main = VideoStats { clock }
+        TouchLatencyProbe.onTouchSent(clock, 37 * ms)
+        clock += 50 * ms
+        stats.onReceived(1000)
+        main.onReceived(1000)
+        clock += 5000 * ms
+        assertEquals(37 * ms, TouchLatencyProbe.maxSendNs)
+        val secondary = stats.logIfDue()!!
+        assertEquals(37 * ms, TouchLatencyProbe.maxSendNs)
+        val primary = main.logIfDue()!!
+        assertTrue(primary, primary.contains("touch2frame avg=50ms max=50ms n=1 touchSendMax=37ms"))
+        assertTrue(secondary, secondary.contains("touchSendMax=0ms"))
+        assertEquals(0L, TouchLatencyProbe.maxSendNs)
+    }
+
     /** A frame that the iPhone stamps now and that arrives [transitMs] later. */
     private fun frame(transitMs: Long) = stats.onReceived(1_000, clock + iphoneClockAhead, clock + transitMs * ms)
 

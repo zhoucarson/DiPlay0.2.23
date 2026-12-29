@@ -3,6 +3,8 @@ package com.shilapi.xcertplay
 import android.bluetooth.BluetoothAdapter
 import android.content.BroadcastReceiver
 import android.content.Intent
+import android.net.wifi.p2p.WifiP2pInfo
+import android.net.wifi.p2p.WifiP2pManager
 import android.os.Handler
 import android.os.Looper
 import android.view.View
@@ -340,11 +342,35 @@ class WirelessStartupRecoveryTest {
         assertTrue(ReflectionHelpers.getField(activity, "reconnectScheduled"))
     }
 
-    private fun rebuild(reason: String) {
+    @Test fun onlyReleaseOfABlockingGroupRestartsOnce() {
+        val reset = Button(activity).apply { visibility = View.GONE }
+        ReflectionHelpers.setField(activity, "wifiRecoveryButton", reset)
+        ReflectionHelpers.setField(activity, "wirelessEnabled", true)
+        setDisplaySize()
+        val receiver = ReflectionHelpers.getField<BroadcastReceiver>(activity, "groupReleasedReceiver")
+        fun notifyGroup(formed: Boolean) = receiver.onReceive(activity,
+            Intent(WifiP2pManager.WIFI_P2P_CONNECTION_CHANGED_ACTION)
+                .putExtra(WifiP2pManager.EXTRA_WIFI_P2P_INFO, WifiP2pInfo().apply { groupFormed = formed }))
+        notifyGroup(false)
+        report(status = CarPlayStatus.Failed("Wi-Fi needs a reset", wifiResetRequired = true))
+        notifyGroup(true)
+        assertEquals(0, ReflectionHelpers.getField<Int>(activity, "restartGeneration"))
+        notifyGroup(false)
+        assertEquals(View.GONE, reset.visibility)
+        ReflectionHelpers.setField(activity, "handshakeResetInProgress", false)
+        notifyGroup(false)
+        assertEquals(1, ReflectionHelpers.getField<Int>(activity, "restartGeneration"))
+    }
+
+    private fun setDisplaySize() {
         val size = Class.forName("com.shilapi.xcertplay.CarPlayHostActivity\$DisplaySize")
             .getDeclaredConstructor(Int::class.javaPrimitiveType, Int::class.javaPrimitiveType)
             .apply { isAccessible = true }.newInstance(2249, 1080)
         ReflectionHelpers.setField(activity, "activeDisplaySize", size)
+    }
+
+    private fun rebuild(reason: String) {
+        setDisplaySize()
         ReflectionHelpers.callInstanceMethod<Unit>(activity, "restartCarPlay", from(String::class.java, reason))
         // The old stack has closed and the new attempt is running, which is when its statuses arrive.
         ReflectionHelpers.setField(activity, "handshakeResetInProgress", false)

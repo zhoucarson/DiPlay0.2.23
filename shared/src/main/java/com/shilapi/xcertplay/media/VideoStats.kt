@@ -20,6 +20,9 @@ internal class VideoStats(
     private var touchSamples = 0
     private var touchLatencySumNs = 0L
     private var maxTouchLatencyNs = 0L
+    private var previousSenderNs = 0L
+    private var peakTouchSenderGapNs = 0L
+    private var peakTouchReceiveGapNs = 0L
     private val decodeMicros = IntArray(1024)
     private var decodeSamples = 0
     private var late = 0
@@ -50,8 +53,15 @@ internal class VideoStats(
         if (touchLatency >= 0) {
             touchSamples++
             touchLatencySumNs += touchLatency
-            maxTouchLatencyNs = maxOf(maxTouchLatencyNs, touchLatency)
+            if (touchLatency > maxTouchLatencyNs) {
+                maxTouchLatencyNs = touchLatency
+                peakTouchReceiveGapNs = gap
+                peakTouchSenderGapNs = if (previousSenderNs > 0 && senderNanos > previousSenderNs) {
+                    senderNanos - previousSenderNs
+                } else 0L
+            }
         }
+        previousSenderNs = senderNanos
         received++
         bytes += size
     }
@@ -123,17 +133,24 @@ internal class VideoStats(
         val senderLag = senderLagSummary()
         if (received == 0 && touchSamples == 0) { windowStartNs = now; return null }
         val touchAvgMs = if (touchSamples == 0) -1 else touchLatencySumNs / touchSamples / 1_000_000
+        val touchSendMaxMs = if (label.isEmpty()) {
+            val peak = TouchLatencyProbe.maxSendNs
+            TouchLatencyProbe.maxSendNs = 0
+            peak / 1_000_000
+        } else 0L
         val line = ("video stats$label rx=%.1ffps shown=%.1ffps maxGap=%dms kbps=%d recoveries=%d " +
             "touch2frame avg=%dms max=%dms n=%d touchSendMax=%dms").format(
             received / seconds, rendered / seconds, maxArrivalGapNs / 1_000_000,
             (bytes * 8 / 1000 / seconds).toLong(), recoveries,
-            touchAvgMs, maxTouchLatencyNs / 1_000_000, touchSamples, TouchLatencyProbe.maxSendNs / 1_000_000,
-        ) + decodeSummary() + shownSummary() + senderLag
-        TouchLatencyProbe.maxSendNs = 0
+            touchAvgMs, maxTouchLatencyNs / 1_000_000, touchSamples, touchSendMaxMs,
+        ) + (if (peakTouchSenderGapNs > 0) {
+            " touchSenderGap=${peakTouchSenderGapNs / 1_000_000}ms touchReceiveGap=${peakTouchReceiveGapNs / 1_000_000}ms"
+        } else "") + decodeSummary() + shownSummary() + senderLag
         Log.i(TAG, line)
         windowStartNs = now
         received = 0; rendered = 0; recoveries = 0; bytes = 0; maxArrivalGapNs = 0
         touchSamples = 0; touchLatencySumNs = 0; maxTouchLatencyNs = 0
+        peakTouchSenderGapNs = 0; peakTouchReceiveGapNs = 0
         decodeSamples = 0; late = 0
         maxShownGapNs = 0; bunched = 0
         return line
