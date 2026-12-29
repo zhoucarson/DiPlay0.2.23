@@ -833,10 +833,10 @@
     <string name="settings_low_latency_decoder">Low-latency decoding (experimental)</string>
     <string name="settings_low_latency_decoder_description">Asks video decoders to output each frame as soon as it is decoded instead of holding the next ones, and shows each decoded frame from a dedicated thread without waiting for the next one to arrive. The low-latency request itself applies to Qualcomm decoders; on other decoders, including Spreadtrum, the toggle still enables the dedicated output thread. Can lower the delay by tens of milliseconds. Turn it off if the picture shows artifacts or freezes. Applies at the next connection.</string>
     <string name="settings_wifi_channel_scan">Wi-Fi channel scan</string>
-    <string name="settings_wifi_channel_scan_description">Scans 2.4 GHz Wi-Fi and recommends the quietest of channels 1, 6 and 11 for Wi-Fi Direct. Only networks on exactly channels 1, 6 and 11 are counted.</string>
+    <string name="settings_wifi_channel_scan_description">Estimates interference from overlapping networks on 2.4 and 5 GHz. Prefers 5 GHz unless you selected 2.4 GHz. Changes apply on the next connection.</string>
     <string name="settings_wifi_channel_scan_button">Scan Wi-Fi channels</string>
     <string name="settings_wifi_channel_scan_scanning">Scanning for Wi-Fi networks…</string>
-    <string name="settings_wifi_channel_scan_empty">No networks found on channels 1, 6 or 11. Only networks on exactly those channels are counted.</string>
+    <string name="settings_wifi_channel_scan_empty">No networks found in the bands being compared.</string>
     <string name="settings_wifi_channel_scan_channel">Channel %1$d: %2$d networks, strongest %3$d dBm</string>
     <string name="settings_wifi_channel_scan_channel_empty">Channel %1$d: no networks</string>
     <string name="settings_wifi_channel_scan_recommend">Recommended channel: %1$d</string>

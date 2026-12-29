@@ -108,6 +108,7 @@ class ExistingWifiManager(
                 var apBssid: ByteArray? = null
                 var networkNameReadable = false
                 var observedSecurity = "unread"
+                var width = "unknown"
                 if (configured == null) {
                     val capabilities = connectivity.getNetworkCapabilities(network)
                     val networkInfo = if (Build.VERSION.SDK_INT >= 31) capabilities?.transportInfo as? WifiInfo else null
@@ -125,6 +126,7 @@ class ExistingWifiManager(
                     frequency = info?.frequency?.takeIf { it > 0 }
                     channel = frequency?.let(::wifiFrequencyMhzToChannel) ?: 0
                     apBssid = accessPointAddress(info?.bssid)
+                    width = wifi.cachedWidth(info?.bssid, frequency)
                     if (Build.VERSION.SDK_INT >= 31 && info != null) {
                         observedSecurity = when (info.currentSecurityType) {
                             WifiInfo.SECURITY_TYPE_OPEN -> throw needsPassword("Existing Wi-Fi is open")
@@ -159,7 +161,7 @@ class ExistingWifiManager(
                 }
                 onDiagnostic("Existing Wi-Fi attached iface=$name host=${address.hostAddress} " +
                     "networkNameReadable=$networkNameReadable channel=$channel security=$observedSecurity " +
-                    "receiverIdentity=saved" + if (configured != null) " configuredInterface=$configured" else "")
+                    "cachedWidthMHz=$width receiverIdentity=saved" + if (configured != null) " configuredInterface=$configured" else "")
                 return WirelessHotspotInfo(ssid, passphrase, Iap2WirelessSecurity.WPA_WPA2, channel, frequency,
                     // The router's BSSID is not this receiver's AirPlay device identity.
                     null, name, address, when {

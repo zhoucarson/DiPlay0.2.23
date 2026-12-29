@@ -738,10 +738,10 @@
     <string name="settings_low_latency_decoder">Decodificación de baja latencia (experimental)</string>
     <string name="settings_low_latency_decoder_description">Pide a los decodificadores de vídeo que entreguen cada fotograma en cuanto se decodifica, en lugar de retener los siguientes, y muestra cada fotograma decodificado desde un hilo dedicado sin esperar a que llegue el siguiente. La solicitud de baja latencia en sí solo se aplica a los decodificadores de Qualcomm; en otros decodificadores, incluido Spreadtrum, el ajuste sigue activando el hilo dedicado. Puede reducir el retardo en decenas de milisegundos. Desactívalo si la imagen muestra artefactos o se congela. Se aplica en la próxima conexión.</string>
     <string name="settings_wifi_channel_scan">Exploración de canales Wi-Fi</string>
-    <string name="settings_wifi_channel_scan_description">Explora el Wi-Fi de 2,4 GHz y recomienda el canal más libre entre 1, 6 y 11 para Wi-Fi Direct. Solo se cuentan las redes de los canales 1, 6 y 11 exactamente.</string>
+    <string name="settings_wifi_channel_scan_description">Estima las interferencias por solapamiento de redes de 2,4 y 5 GHz. Da prioridad a 5 GHz salvo que hayas elegido 2,4 GHz. Los cambios se aplicarán en la próxima conexión.</string>
     <string name="settings_wifi_channel_scan_button">Explorar canales Wi-Fi</string>
     <string name="settings_wifi_channel_scan_scanning">Buscando redes Wi-Fi…</string>
-    <string name="settings_wifi_channel_scan_empty">No se encontraron redes en los canales 1, 6 ni 11. Solo se cuentan las redes que están exactamente en esos canales.</string>
+    <string name="settings_wifi_channel_scan_empty">No se encontraron redes en las bandas comparadas.</string>
     <string name="settings_wifi_channel_scan_channel">Canal %1$d: %2$d redes, señal más fuerte %3$d dBm</string>
     <string name="settings_wifi_channel_scan_channel_empty">Canal %1$d: sin redes</string>
     <string name="settings_wifi_channel_scan_recommend">Canal recomendado: %1$d</string>

@@ -738,10 +738,10 @@
     <string name="settings_low_latency_decoder">Декодирование с низкой задержкой (экспериментально)</string>
     <string name="settings_low_latency_decoder_description">Просит видеодекодеры выдавать каждый кадр сразу после декодирования, не удерживая следующие, и показывает каждый декодированный кадр из отдельного потока, не дожидаясь прихода следующего. Сам запрос низкой задержки действует только для декодеров Qualcomm; на других декодерах, включая Spreadtrum, переключатель всё равно включает отдельный поток вывода. Может уменьшить задержку на десятки миллисекунд. Отключите, если на изображении появляются артефакты или оно зависает. Применяется при следующем подключении.</string>
     <string name="settings_wifi_channel_scan">Сканирование каналов Wi-Fi</string>
-    <string name="settings_wifi_channel_scan_description">Сканирует Wi-Fi 2,4 ГГц и рекомендует самый свободный канал из 1, 6 и 11 для Wi-Fi Direct. Учитываются только сети, находящиеся ровно на каналах 1, 6 и 11.</string>
+    <string name="settings_wifi_channel_scan_description">Оценивает помехи по перекрытию сетей 2,4 и 5 ГГц. Предпочтение отдаётся 5 ГГц, если вы не выбрали 2,4 ГГц. Изменения вступят в силу при следующем подключении.</string>
     <string name="settings_wifi_channel_scan_button">Сканировать каналы Wi-Fi</string>
     <string name="settings_wifi_channel_scan_scanning">Поиск сетей Wi-Fi…</string>
-    <string name="settings_wifi_channel_scan_empty">Сети на каналах 1, 6 и 11 не найдены. Учитываются только сети, находящиеся именно на этих каналах.</string>
+    <string name="settings_wifi_channel_scan_empty">В сравниваемых диапазонах сети не найдены.</string>
     <string name="settings_wifi_channel_scan_channel">Канал %1$d: сетей: %2$d, самый сильный сигнал %3$d дБм</string>
     <string name="settings_wifi_channel_scan_channel_empty">Канал %1$d: сетей нет</string>
     <string name="settings_wifi_channel_scan_recommend">Рекомендуемый канал: %1$d</string>

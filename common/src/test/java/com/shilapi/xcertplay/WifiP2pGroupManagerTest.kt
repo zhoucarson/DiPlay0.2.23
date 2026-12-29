@@ -52,6 +52,7 @@ class WifiP2pGroupManagerTest {
         WifiP2pGroupManager(context, logs::add).use { manager ->
             background { manager.start(5000) }
             assertEquals(listOf(5180), radio.requests.map { it?.groupOwnerBand })
+            assertTrue(logs.any { it.contains("concurrency=no_confirmed_station") })
             assertTrue(logs.any { it.contains("stationMHz=unknown stationState=DISCONNECTED reportedStationMHz=2462") })
         }
     }
@@ -74,6 +75,25 @@ class WifiP2pGroupManagerTest {
         return encoded
     }
 
+    @Test fun measuredFiveGhzSurvivesRecreationAndLosesPriorityAfterDeterioration() {
+        val wifi = context.getSystemService(WifiManager::class.java)
+        shadowOf(wifi.connectionInfo).setFrequency(2412)
+        seedMemory(station = 2412)
+        WifiP2pGroupManager(context, preferredChannel = 149).use { manager ->
+            background { manager.start(5000) }
+            manager.onCarPlayConfirmed()
+            manager.onTimingWindow(6.2, 0.85)
+        }
+        WifiP2pGroupManager(context).use { manager ->
+            assertEquals(149, background { manager.start(5000) }.channel)
+            manager.onCarPlayConfirmed()
+            manager.onTimingWindow(85.0, 20.0)
+        }
+        WifiP2pGroupManager(context).use { manager ->
+            assertEquals(1, background { manager.start(5000) }.channel)
+        }
+    }
+
     @Test fun manualChannelOverridesAlignmentWithoutReplacingAutomaticMemory() {
         val remembered = seedMemory()
         val logs = mutableListOf<String>()
@@ -86,6 +106,8 @@ class WifiP2pGroupManagerTest {
         }
         assertEquals(remembered, memory.getString("confirmed", null))
         assertTrue(logs.any { it.contains("preference=149 frequencyMHz=5745") })
+        assertTrue(logs.any { it.contains("actualChannel=149 actualMHz=5745 cachedWidthMHz=unknown") &&
+            it.contains("stationMHz=5180 concurrency=same_band_different_channel") })
         assertTrue(logs.any { it.contains("requestedMHz=5745 actualMHz=5745 matched=true") })
         radio.requests.clear()
         WifiP2pGroupManager(context).use { manager ->

@@ -831,10 +831,10 @@
     <string name="settings_low_latency_decoder">Giải mã độ trễ thấp (thử nghiệm)</string>
     <string name="settings_low_latency_decoder_description">Yêu cầu bộ giải mã video xuất từng khung hình ngay khi giải mã xong thay vì giữ lại các khung tiếp theo, và hiện từng khung đã giải mã từ một luồng xử lý riêng mà không chờ khung tiếp theo đến. Bản thân yêu cầu độ trễ thấp chỉ áp dụng cho bộ giải mã Qualcomm; với các bộ giải mã khác, kể cả Spreadtrum, tùy chọn này vẫn bật luồng xuất riêng. Có thể giảm độ trễ vài chục mili giây. Hãy tắt nếu hình ảnh bị nhiễu hoặc đứng hình. Áp dụng ở lần kết nối tiếp theo.</string>
     <string name="settings_wifi_channel_scan">Quét kênh Wi-Fi</string>
-    <string name="settings_wifi_channel_scan_description">Quét Wi-Fi 2.4 GHz và đề xuất kênh yên tĩnh nhất trong các kênh 1, 6 và 11 cho Wi-Fi Direct. Chỉ các mạng trên đúng các kênh 1, 6 và 11 mới được tính.</string>
+    <string name="settings_wifi_channel_scan_description">Ước tính nhiễu do các mạng 2,4 và 5 GHz chồng lấn. Ưu tiên 5 GHz trừ khi bạn chọn 2,4 GHz. Thay đổi áp dụng vào lần kết nối tiếp theo.</string>
     <string name="settings_wifi_channel_scan_button">Quét các kênh Wi-Fi</string>
     <string name="settings_wifi_channel_scan_scanning">Đang quét các mạng Wi-Fi…</string>
-    <string name="settings_wifi_channel_scan_empty">Không tìm thấy mạng nào trên các kênh 1, 6 hoặc 11. Chỉ các mạng trên đúng các kênh đó mới được tính.</string>
+    <string name="settings_wifi_channel_scan_empty">Không tìm thấy mạng trong các băng tần được so sánh.</string>
     <string name="settings_wifi_channel_scan_channel">Kênh %1$d: %2$d mạng, mạnh nhất %3$d dBm</string>
     <string name="settings_wifi_channel_scan_channel_empty">Kênh %1$d: không có mạng</string>
     <string name="settings_wifi_channel_scan_recommend">Kênh đề xuất: %1$d</string>

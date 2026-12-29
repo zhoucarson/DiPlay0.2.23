@@ -377,6 +377,9 @@ class CarPlayVpnService : VpnService() {
                         override fun onVideoResourceRejected(session: AirPlaySession, streamId: Long, reason: String, bodyBytes: Int) =
                             current.listener.onVideoResourceRejected(session, streamId, reason, bodyBytes)
 
+                        override fun onTimingWindow(session: AirPlaySession, p95Ms: Double, jitterMs: Double) =
+                            current.listener.onTimingWindow(session, p95Ms, jitterMs)
+
                         override fun onSessionActive(session: AirPlaySession) {
                             becameActive.set(true)
                             if (reported) current.listener.onSessionActive(session)

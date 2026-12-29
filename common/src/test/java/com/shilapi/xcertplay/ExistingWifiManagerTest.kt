@@ -7,9 +7,11 @@ import android.net.LinkProperties
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
+import android.net.wifi.ScanResult
 import android.net.wifi.WifiInfo
 import android.net.wifi.WifiManager
 import android.os.Build
+import android.os.SystemClock
 import com.shilapi.xcertplay.network.ExistingWifiManager
 import com.shilapi.xcertplay.network.WirelessHotspotBackend
 import com.shilapi.xcertplay.network.WirelessHotspotInfo
@@ -78,11 +80,36 @@ class ExistingWifiManagerTest {
             assertTrue(diagnostics.none { it.contains("pocket-password") })
             assertTrue(diagnostics.any { DiagnosticRedactor.redact(it)?.contains("Existing Wi-Fi attached") == true })
             verify(wifi).connectionInfo
+            verify(wifi).scanResults
+            assertTrue(diagnostics.any { "cachedWidthMHz=unknown" in it })
             verifyNoMoreInteractions(wifi)
             verify(connectivity, never()).bindProcessToNetwork(any())
             verify(connectivity, never()).requestNetwork(any(NetworkRequest::class.java), any(ConnectivityManager.NetworkCallback::class.java))
         }
         verify(connectivity).unregisterNetworkCallback(callback)
+    }
+
+    @Test fun bandwidthRequiresFreshMatchingAccessPointAndFrequency() {
+        val now = SystemClock.elapsedRealtimeNanos() / 1000
+        fun network(mac: String, mhz: Int, width: Int, time: Long) = ScanResult().apply {
+            BSSID = mac
+            frequency = mhz
+            channelWidth = width
+            timestamp = time
+        }
+        val mac = "AA:BB:CC:DD:EE:FF"
+        `when`(wifi.scanResults).thenReturn(listOf(
+            network("aa:bb:cc:dd:ee:01", 5180, ScanResult.CHANNEL_WIDTH_40MHZ, now),
+            network(mac, 5745, ScanResult.CHANNEL_WIDTH_20MHZ, now),
+            network(mac, 5180, ScanResult.CHANNEL_WIDTH_20MHZ, now - 61_000_000),
+            network(mac, 5180, ScanResult.CHANNEL_WIDTH_80MHZ, now),
+        ))
+        manager().use { start(it) }
+        assertTrue(diagnostics.any { "cachedWidthMHz=80" in it })
+        assertFalse(diagnostics.any { it.contains(mac, ignoreCase = true) })
+        verify(wifi).connectionInfo
+        verify(wifi).scanResults
+        verifyNoMoreInteractions(wifi)
     }
 
     @Test fun ignoresCellularAndVpnNetworks() {

@@ -4411,7 +4411,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         val recommended = wifiChannelScanRecommendedChannel
         if (recommended != null) {
             val current = AirPlayPersistence.loadWifiP2pPreferredChannel(this)
-            if (WifiChannelScanner.warnsOfBandChange(current, wifi5GhzSupported(), wifiEnabled())) {
+            if (recommended in 1..11 && WifiChannelScanner.warnsOfBandChange(current, wifi5GhzSupported(), wifiEnabled())) {
                 card.addView(label(getString(R.string.settings_wifi_channel_scan_band_change,
                     wifiDirectChannelLabel(current), recommended), 15, WARNING).apply {
                     setPadding(0, dp(10), 0, 0)

@@ -803,10 +803,10 @@
     <string name="settings_low_latency_decoder">低延遲解碼（實驗性）</string>
     <string name="settings_low_latency_decoder_description">要求影片解碼器在每一幀解碼後立即輸出，而不是保留後續幀，並由專用執行緒立即顯示每個已解碼的幀，無需等待下一幀到達。低延遲要求本身僅適用於高通解碼器；在包括 Spreadtrum 在內的其他解碼器上，此選項仍會啟用專用輸出執行緒。可將延遲降低數十毫秒。如果畫面出現破圖或凍結，請關閉。下次連線時生效。</string>
     <string name="settings_wifi_channel_scan">Wi-Fi 頻道掃描</string>
-    <string name="settings_wifi_channel_scan_description">掃描 2.4 GHz Wi-Fi，為 Wi-Fi Direct 推薦 1、6、11 中最空閒的頻道。僅統計恰好位於頻道 1、6、11 上的網路。</string>
+    <string name="settings_wifi_channel_scan_description">依據 2.4 和 5 GHz 網路的頻譜重疊估算干擾。優先推薦 5 GHz，已選 2.4 GHz 時只比較該頻段。變更於下次連線時生效。</string>
     <string name="settings_wifi_channel_scan_button">掃描 Wi-Fi 頻道</string>
     <string name="settings_wifi_channel_scan_scanning">正在掃描 Wi-Fi 網路…</string>
-    <string name="settings_wifi_channel_scan_empty">在頻道 1、6、11 上未找到網路。僅統計恰好位於這些頻道上的網路。</string>
+    <string name="settings_wifi_channel_scan_empty">在參與比較的頻段中找不到網路。</string>
     <string name="settings_wifi_channel_scan_channel">頻道 %1$d：%2$d 個網路，最強 %3$d dBm</string>
     <string name="settings_wifi_channel_scan_channel_empty">頻道 %1$d：無網路</string>
     <string name="settings_wifi_channel_scan_recommend">推薦頻道：%1$d</string>

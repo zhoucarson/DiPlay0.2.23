@@ -49,17 +49,51 @@ class WifiChannelRankerTest {
     }
 
     @Test
-    fun `five gigahertz and overlapping channels are ignored`() {
-        val observations = listOf(
-            WifiChannelRanker.Observation(36, -30),
+    fun `nearby primaries contribute partial overlap on both sides`() {
+        val ranked = WifiChannelRanker.rank(listOf(
             WifiChannelRanker.Observation(3, -30),
             WifiChannelRanker.Observation(13, -30),
             WifiChannelRanker.Observation(6, -60),
-        )
-        val ranked = WifiChannelRanker.rank(observations)
+        ))
         assertEquals(listOf(1, 11, 6), ranked.map { it.channel })
-        assertEquals(listOf(0, 0, 1), ranked.map { it.accessPointCount })
-        assertEquals(1, WifiChannelRanker.recommend(observations))
+        assertEquals(listOf(10, 10, 25), ranked.map { it.overlapMHz })
+    }
+
+    @Test fun bondedNetworksCoverBothSegmentsButNotTheGap() {
+        val ranked = WifiChannelRanker.rank(listOf(
+            WifiChannelRanker.Observation(36, -45, 80, 5210, 5775),
+            WifiChannelRanker.Observation(6, -30),
+        ))
+        assertEquals(165, ranked.first().channel)
+        assertEquals(8, ranked.count { it.channel >= 36 && it.overlapMHz == 20 })
+        assertEquals(20, ranked.single { it.channel == 6 }.overlapMHz)
+        assertNull(WifiChannelRanker.channelForFrequencyMhz(5955))
+    }
+
+    @Test fun missingCenterFallsBackToPrimaryAndExplicitTwoGHzStaysInBand() {
+        val observations = listOf(
+            WifiChannelRanker.Observation(36, -45, 80),
+            WifiChannelRanker.Observation(1, -50, 40, 2422),
+        )
+        assertEquals(40, WifiChannelRanker.recommend(observations))
+        val ranked = WifiChannelRanker.rank(observations, prefer5GHz = false)
+        assertEquals(listOf(11, 6, 1), ranked.map { it.channel })
+        assertEquals(listOf(0, 15, 20), ranked.map { it.overlapMHz })
+    }
+
+    @Test fun ignoresUnobservedBandsAndUnrelatedDfsChannels() {
+        val dfs = listOf(WifiChannelRanker.Observation(100, -35, 80, 5530))
+        assertNull(WifiChannelRanker.recommend(dfs))
+        assertEquals(6, WifiChannelRanker.recommend(dfs + WifiChannelRanker.Observation(1, -50)))
+        assertNull(WifiChannelRanker.recommendation(WifiChannelRanker.rank(dfs, prefer5GHz = false)))
+    }
+
+    @Test fun concurrentStationRequiresVerifiedFrequencies() {
+        assertEquals("unknown", concurrencyLabel(5180, null))
+        assertEquals("no_confirmed_station", concurrencyLabel(null, 5180))
+        assertEquals("same_channel", concurrencyLabel(5180, 5180))
+        assertEquals("same_band_different_channel", concurrencyLabel(5180, 5745))
+        assertEquals("different_band", concurrencyLabel(2412, 5180))
     }
 
     @Test

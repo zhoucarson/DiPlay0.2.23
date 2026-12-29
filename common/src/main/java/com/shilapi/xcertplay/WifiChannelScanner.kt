@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.location.LocationManager
+import android.net.wifi.ScanResult
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Handler
@@ -17,7 +18,7 @@ import com.shilapi.xcertplay.network.WifiChannelRanker
 import com.shilapi.xcertplay.network.WifiP2pChannels
 
 /**
- * One-shot 2.4 GHz Wi-Fi scan for the channel scanner next to the Wi-Fi Direct
+ * One-shot dual-band Wi-Fi scan for the channel scanner next to the Wi-Fi Direct
  * channel control. The ranking itself lives in [WifiChannelRanker]; this class only
  * talks to Android's WifiManager and translates scan results into ranked channels.
  *
@@ -130,14 +131,23 @@ class WifiChannelScanner(context: Context) {
     }
 
     private fun scannedOutcome(manager: WifiManager): Outcome {
-        val observations = runCatching { manager.scanResults }.getOrNull().orEmpty()
-            .mapNotNull { result ->
-                WifiChannelRanker.channelForFrequencyMhz(result.frequency)?.let { channel ->
-                    WifiChannelRanker.Observation(channel, result.level)
-                }
+        val results = runCatching { manager.scanResults }.getOrNull() ?: return Outcome.ScanFailed
+        val current = AirPlayPersistence.loadWifiP2pPreferredChannel(appContext)
+        val preferFive = current != WifiP2pChannels.AUTO_2_4_GHZ && current !in 1..11 &&
+            runCatching { manager.is5GHzBandSupported }.getOrNull() != false
+        val observations = results.mapNotNull { result ->
+            val channel = WifiChannelRanker.channelForFrequencyMhz(result.frequency) ?: return@mapNotNull null
+            val width = when (result.channelWidth) {
+                ScanResult.CHANNEL_WIDTH_40MHZ -> 40
+                ScanResult.CHANNEL_WIDTH_80MHZ, ScanResult.CHANNEL_WIDTH_80MHZ_PLUS_MHZ -> 80
+                ScanResult.CHANNEL_WIDTH_160MHZ -> 160
+                else -> 20
             }
-        val ranking = WifiChannelRanker.rank(observations)
-        return Outcome.Scanned(ranking, WifiChannelRanker.recommend(observations))
+            val second = if (result.channelWidth == ScanResult.CHANNEL_WIDTH_80MHZ_PLUS_MHZ) result.centerFreq1 else 0
+            WifiChannelRanker.Observation(channel, result.level, width, result.centerFreq0, second)
+        }
+        val ranking = WifiChannelRanker.rank(observations, preferFive)
+        return Outcome.Scanned(ranking, WifiChannelRanker.recommendation(ranking))
     }
 
     private var scanning = false
@@ -145,7 +155,7 @@ class WifiChannelScanner(context: Context) {
     private var timeoutRunnable: Runnable? = null
 
     companion object {
-        /** Long enough for a full 2.4 GHz sweep on a slow head unit, short enough to stay useful. */
+        /** Long enough for a full dual-band sweep on a slow head unit, short enough to stay useful. */
         const val SCAN_TIMEOUT_MILLIS = 12_000L
 
         /**

@@ -17,6 +17,21 @@ class WirelessConnectionProofTest {
         proof.end(1, session)
         assertFalse(proof.hasActiveSession(1))
     }
+    @Test fun latencyProofMustBelongToTheSameLiveSession() {
+        val session = Any()
+        val proof = WirelessConnectionProof<Any>()
+        proof.begin(1) {}
+        proof.activate(1, session)
+        proof.authenticated(1)
+        assertFalse(proof.isConfirmed(1, session))
+        proof.rendered(1, session)
+        assertTrue(proof.isConfirmed(1, session))
+        assertFalse(proof.isConfirmed(2, session))
+        assertFalse(proof.isConfirmed(1, Any()))
+        proof.end(1, session)
+        assertFalse(proof.isConfirmed(1, session))
+    }
+
     @Test fun authenticationWithoutVideoDoesNotConfirm() {
         var saves = 0
         val proof = WirelessConnectionProof<Any>()

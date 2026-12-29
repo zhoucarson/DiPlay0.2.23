@@ -50,6 +50,29 @@ class WifiP2pLegacyGroupManagerTest {
         shadowOf(wifi.connectionInfo).setSupplicantState(SupplicantState.COMPLETED)
     }
 
+    @Test fun measuredLegacyRequestsOutrankTwoGhzAndAnUnconfirmedAttemptIsEvicted() {
+        val wifi = context.getSystemService(WifiManager::class.java)
+        shadowOf(wifi.connectionInfo).setFrequency(2412)
+        fun learn(channel: Int, p95: Double, jitter: Double, confirmed: Boolean = true) {
+            WifiP2pGroupManager(context, preferredChannel = channel).use { manager ->
+                background { manager.start(5000) }
+                if (confirmed) manager.onCarPlayConfirmed()
+                manager.onTimingWindow(p95, jitter)
+            }
+        }
+        learn(161, 7.15, 1.08)
+        learn(149, 6.20, 0.85)
+        learn(157, 62.15, 12.71)
+        learn(44, 2.0, 0.2, confirmed = false)
+        assertNull(memory.getString("confirmed", null))
+        fun auto() = WifiP2pGroupManager(context).use { manager ->
+            background { manager.start(5000) }.channel
+        }
+        assertEquals(149, auto())
+        assertEquals(161, auto())
+        assertEquals(1, auto())
+    }
+
     @Test fun selectedChannelIsRequestedThroughTheHiddenApiAndReportedUnverified() {
         val logs = mutableListOf<String>()
         WifiP2pGroupManager(context, logs::add, preferredChannel = 149).use { manager ->

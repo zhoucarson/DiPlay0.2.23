@@ -1,62 +1,76 @@
 package com.shilapi.xcertplay.network
 
-/**
- * Ranks the 2.4 GHz non-overlapping channels 1, 6 and 11 from Wi-Fi scan observations.
- *
- * Scoring is deliberately simple and explainable on the settings screen: fewer access
- * points on a channel wins, and ties break towards the channel whose loudest access
- * point is weakest. Only exact-channel counts are used: spillover from neighbouring
- * channels is not assumed, because the receiver cannot measure it from SSIDs alone.
- * 5 GHz channels (36–165) and the "Auto · band" choices are not scored here: this
- * ranking only covers the 2.4 GHz non-overlapping channels, and a 5 GHz or Auto
- * choice is a separate setting, not a quieter 2.4 GHz channel.
- */
-object WifiChannelRanker {
-    /** The channels a 2.4 GHz Wi-Fi Direct group can use without overlapping a neighbour. */
-    val CHANNELS = listOf(1, 6, 11)
+import kotlin.math.abs
 
-    /** One access point seen on a channel. [rssiDbm] is negative; closer to 0 is louder. */
-    data class Observation(val channel: Int, val rssiDbm: Int)
+/** Estimates overlap with a candidate 20 MHz primary. A scan cannot measure airtime or RTT. */
+object WifiChannelRanker {
+    val CHANNELS = listOf(1, 6, 11)
+    private val fiveGHz = WifiP2pChannels.channels.filter { it >= 36 }
+
+    data class Observation(
+        val channel: Int,
+        val rssiDbm: Int,
+        val widthMHz: Int = 20,
+        val centerMHz: Int = 0,
+        val secondCenterMHz: Int = 0,
+    ) {
+        // Missing or inconsistent bonding metadata only establishes the primary.
+        private val primary = wifiChannelToFrequencyMhz(channel, if (channel <= 14) 1 else 2)
+        private val bonded = primary != null && widthMHz in listOf(40, 80, 160) &&
+            abs(centerMHz - primary) <= widthMHz / 2 - 10
+
+        fun overlapMHz(candidateMHz: Int): Int {
+            val frequency = primary ?: return 0
+            if (!bonded) return (20 - abs(frequency - candidateMHz)).coerceAtLeast(0)
+            fun overlap(center: Int) = (widthMHz / 2 + 10 - abs(center - candidateMHz)).coerceIn(0, 20)
+            return maxOf(overlap(centerMHz), if (secondCenterMHz > 0) overlap(secondCenterMHz) else 0)
+        }
+    }
 
     data class ChannelScore(
         val channel: Int,
         val accessPointCount: Int,
-        /** RSSI of the loudest access point on this channel, or null when none was seen. */
         val strongestRssiDbm: Int?,
+        val overlapMHz: Int = 0,
     )
 
-    /**
-     * Scores for channels 1, 6 and 11, quietest first. Channels with no observations
-     * still appear, with zero access points, so the screen can show all three.
-     */
-    fun rank(observations: List<Observation>): List<ChannelScore> {
-        val byChannel = observations.filter { it.channel in CHANNELS }.groupBy { it.channel }
-        return CHANNELS.map { channel ->
-            val seen = byChannel[channel].orEmpty()
-            ChannelScore(channel, seen.size, seen.maxOfOrNull { it.rssiDbm })
+    /** Compare within a band. Avoid treating an entirely unobserved band as clear. */
+    fun rank(observations: List<Observation>, prefer5GHz: Boolean = true): List<ChannelScore> {
+        val hasFive = prefer5GHz && observations.any { ap ->
+            ap.channel >= 32 && fiveGHz.any { ap.overlapMHz(requireNotNull(WifiP2pChannels.frequencyMhz(it))) > 0 }
+        }
+        val hasTwo = observations.any { it.channel in 1..14 }
+        val candidates = when {
+            hasFive && hasTwo -> fiveGHz + CHANNELS
+            hasFive -> fiveGHz
+            hasTwo || observations.isEmpty() -> CHANNELS
+            else -> emptyList()
+        }
+        return candidates.map { channel ->
+            val frequency = requireNotNull(WifiP2pChannels.frequencyMhz(channel))
+            var count = 0
+            var total = 0
+            var strongest: Int? = null
+            for (ap in observations) {
+                val overlap = ap.overlapMHz(frequency)
+                if (overlap == 0) continue
+                count++
+                total += overlap
+                strongest = maxOf(strongest ?: Int.MIN_VALUE, ap.rssiDbm)
+            }
+            ChannelScore(channel, count, strongest, total)
         }.sortedWith(
-            compareBy<ChannelScore> { it.accessPointCount }
-                // A channel with no access points sorts first; otherwise the channel
-                // whose loudest access point is weakest (most negative RSSI) wins.
+            compareBy<ChannelScore> { it.channel < 36 }
+                .thenBy { it.overlapMHz }
                 .thenBy { it.strongestRssiDbm ?: Int.MIN_VALUE },
         )
     }
 
-    /**
-     * The quietest channel, or null when nothing was observed on 1, 6 or 11 at all.
-     * A channel with no observed access points is a valid recommendation: it is the
-     * quietest channel the scan could see.
-     */
-    fun recommend(observations: List<Observation>): Int? {
-        if (observations.none { it.channel in CHANNELS }) return null
-        return rank(observations).first().channel
-    }
+    fun recommend(observations: List<Observation>): Int? = recommendation(rank(observations))
 
-    /** The Wi-Fi channel for a scan-result frequency, or null when it is not a channel centre. */
-    fun channelForFrequencyMhz(frequencyMhz: Int): Int? = when {
-        frequencyMhz in 2412..2472 && (frequencyMhz - 2407) % 5 == 0 -> (frequencyMhz - 2407) / 5
-        frequencyMhz == 2484 -> 14
-        frequencyMhz in 5160..5885 && (frequencyMhz - 5000) % 5 == 0 -> (frequencyMhz - 5000) / 5
-        else -> null
-    }
+    fun recommendation(ranking: List<ChannelScore>): Int? =
+        if (ranking.any { it.accessPointCount > 0 }) ranking.first().channel else null
+
+    fun channelForFrequencyMhz(frequencyMhz: Int): Int? =
+        if (frequencyMhz <= 5895) wifiFrequencyMhzToChannel(frequencyMhz) else null
 }

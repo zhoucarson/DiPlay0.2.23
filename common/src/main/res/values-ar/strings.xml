@@ -734,10 +734,10 @@
     <string name="settings_low_latency_decoder">فك ترميز منخفض التأخير (تجريبي)</string>
     <string name="settings_low_latency_decoder_description">يطلب من أجهزة فك ترميز الفيديو إخراج كل إطار فور فك ترميزه بدلًا من الاحتفاظ بالإطارات التالية، ويعرض كل إطار مفكوك من سلسلة معالجة مخصصة دون انتظار وصول الإطار التالي. طلب زمن الاستجابة المنخفض نفسه ينطبق على أجهزة فك ترميز Qualcomm؛ أما أجهزة فك الترميز الأخرى، ومنها Spreadtrum، فيفعّل الزر فيها سلسلة المعالجة المخصصة. قد يقلل التأخير بعشرات المللي ثانية. أوقفه إذا ظهرت تشوهات في الصورة أو تجمّدت. يُطبَّق عند الاتصال التالي.</string>
     <string name="settings_wifi_channel_scan">فحص قنوات الواي فاي</string>
-    <string name="settings_wifi_channel_scan_description">يفحص واي فاي 2.4 GHz ويوصي بأهدأ قناة من 1 و6 و11 لاتصال Wi-Fi Direct. تُحتسب فقط الشبكات على القنوات 1 و6 و11 بالضبط.</string>
+    <string name="settings_wifi_channel_scan_description">يقدّر التداخل من تراكب شبكات 2.4 و5 غيغاهرتز. يفضّل 5 غيغاهرتز ما لم تختر 2.4 غيغاهرتز. تسري التغييرات عند الاتصال التالي.</string>
     <string name="settings_wifi_channel_scan_button">افحص قنوات الواي فاي</string>
     <string name="settings_wifi_channel_scan_scanning">جارٍ فحص شبكات الواي فاي…</string>
-    <string name="settings_wifi_channel_scan_empty">لم يتم العثور على شبكات في القنوات 1 و6 و11. تُحتسب فقط الشبكات الموجودة على هذه القنوات بالضبط.</string>
+    <string name="settings_wifi_channel_scan_empty">لم يتم العثور على شبكات في النطاقات التي تتم مقارنتها.</string>
     <string name="settings_wifi_channel_scan_channel">القناة %1$d: %2$d شبكات، أقوى إشارة \u2066%3$d dBm\u2069</string>
     <string name="settings_wifi_channel_scan_channel_empty">القناة %1$d: لا توجد شبكات</string>
     <string name="settings_wifi_channel_scan_recommend">القناة الموصى بها: %1$d</string>

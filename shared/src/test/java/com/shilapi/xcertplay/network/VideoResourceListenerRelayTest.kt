@@ -56,6 +56,13 @@ class VideoResourceListenerRelayTest {
         val watchdog = FirstTcpWatchdog(AirPlayListenerIdentity(1), { _, _ -> {} }, {})
         val relay = CarPlayController::class.java.getDeclaredMethod("wirelessSessionListener", Int::class.javaPrimitiveType,
             FirstTcpWatchdog::class.java).apply { isAccessible = true }.invoke(controller, 0, watchdog) as AirPlaySessionListener
+        var timing: Triple<AirPlaySession, Double, Double>? = null
+        val listener = object : AirPlaySessionListener by relay {
+            override fun onTimingWindow(session: AirPlaySession, p95Ms: Double, jitterMs: Double) {
+                timing = Triple(session, p95Ms, jitterMs)
+                relay.onTimingWindow(session, p95Ms, jitterMs)
+            }
+        }
         val serviceOwner = Robolectric.buildService(CarPlayVpnService::class.java).create()
         val service = serviceOwner.get()
         // Install before accept/start: runControl captures its budget when the session starts.
@@ -64,7 +71,7 @@ class VideoResourceListenerRelayTest {
         var socket: Socket? = null
         try {
             assertEquals(CarPlayVpnService.AttachResult.Started, service.attachWireless(InetAddress.getLoopbackAddress(),
-                config, AirPlayIdentity.generate(), PairingStore(), null, relay, media))
+                config, AirPlayIdentity.generate(), PairingStore(), null, listener, media))
             val server = CarPlayVpnService::class.java.getDeclaredField("serverSocket").apply { isAccessible = true }
                 .get(service) as ServerSocket
             socket = Socket(InetAddress.getLoopbackAddress(), server.localPort).apply { soTimeout = 10_000 }
@@ -81,6 +88,8 @@ class VideoResourceListenerRelayTest {
             CarPlayController::class.java.getDeclaredField("activeSession").apply { isAccessible = true }.set(controller, active)
             val actualListener = AirPlaySession::class.java.getDeclaredField("listener").apply { isAccessible = true }
                 .get(active) as AirPlaySessionListener
+            actualListener.onTimingWindow(active, 6.2, 0.85)
+            assertEquals(Triple(active, 6.2, 0.85), timing)
             assertFalse(actualListener.allowsLargeVideoResources(active))
             enabled.set(true)
             assertTrue("Service listener must forward the enabled setting through every relay", actualListener.allowsLargeVideoResources(active))

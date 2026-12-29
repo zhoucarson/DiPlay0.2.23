@@ -797,10 +797,10 @@
     <string name="settings_low_latency_decoder">Düşük gecikmeli kod çözme (deneysel)</string>
     <string name="settings_low_latency_decoder_description">Video kod çözücülerinden sonraki kareleri tutmak yerine her kareyi kodu çözülür çözülmez çıkarmasını ister ve kodu çözülen her kareyi bir sonrakinin gelmesini beklemeden özel bir iş parçacığından gösterir. Düşük gecikme isteğinin kendisi yalnızca Qualcomm kod çözücüler için geçerlidir; Spreadtrum dahil diğer kod çözücülerde bu ayar yine de özel çıkış iş parçacığını etkinleştirir. Gecikmeyi onlarca milisaniye azaltabilir. Resimde bozulmalar varsa veya donuyorsa kapatın. Sonraki bağlantıda uygulanır.</string>
     <string name="settings_wifi_channel_scan">Wi-Fi kanal taraması</string>
-    <string name="settings_wifi_channel_scan_description">2,4 GHz Wi-Fi tarar ve Wi-Fi Direct için 1, 6 ve 11 arasından en sakin kanalı önerir. Yalnızca tam olarak 1, 6 ve 11 kanallarındaki ağlar sayılır.</string>
+    <string name="settings_wifi_channel_scan_description">2,4 ve 5 GHz ağlarının örtüşmesine göre paraziti tahmin eder. 2,4 GHz seçmediyseniz 5 GHz tercih edilir. Değişiklikler sonraki bağlantıda uygulanır.</string>
     <string name="settings_wifi_channel_scan_button">Wi-Fi kanallarını tara</string>
     <string name="settings_wifi_channel_scan_scanning">Wi-Fi ağları aranıyor…</string>
-    <string name="settings_wifi_channel_scan_empty">1, 6 ve 11. kanallarda ağ bulunamadı. Yalnızca tam olarak bu kanallardaki ağlar sayılır.</string>
+    <string name="settings_wifi_channel_scan_empty">Karşılaştırılan bantlarda ağ bulunamadı.</string>
     <string name="settings_wifi_channel_scan_channel">Kanal %1$d: %2$d ağ, en güçlü sinyal %3$d dBm</string>
     <string name="settings_wifi_channel_scan_channel_empty">Kanal %1$d: ağ yok</string>
     <string name="settings_wifi_channel_scan_recommend">Önerilen kanal: %1$d</string>

@@ -39,6 +39,7 @@ interface AirPlaySessionListener {
      */
     fun onEventConnectionMissing(session: AirPlaySession) {}
     fun onVideoFrameRendered(session: AirPlaySession) {}
+    fun onTimingWindow(session: AirPlaySession, p95Ms: Double, jitterMs: Double) {}
     /** Validated downstream; immutable copy of iPhone's top-left grayscale coverage PNG. */
     fun onCornerMask(session: AirPlaySession, png: ByteArray, displayWidth: Int) {}
     fun onTransportError(message: String) {}
@@ -145,7 +146,16 @@ class AirPlaySession(
     private val touchSendFailureLogged = AtomicBoolean(false)
     // Only the controller's single touch thread calls sendTouch.
     private val touchSlots = AirPlayTouchSlots(AirPlayHid.TOUCH_CONTACTS)
-    private val ntp = NtpClock()
+    private val ntp = NtpClock(
+        onWindow = { p95, jitter ->
+            try {
+                listener.onTimingWindow(this, p95, jitter)
+            } catch (error: Exception) {
+                Log.w(TAG, "timing callback failed", error)
+            }
+        },
+        report = { debugLog(it) },
+    )
     private var keepAliveSocket: DatagramSocket? = null
     private var keepAliveThread: Thread? = null
     private val eventWriteLock = Any()

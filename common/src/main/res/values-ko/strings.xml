@@ -828,10 +828,10 @@
     <string name="settings_low_latency_decoder">저지연 디코딩 (실험 기능)</string>
     <string name="settings_low_latency_decoder_description">동영상 디코더가 다음 프레임을 보류하지 않고 각 프레임을 디코딩하는 즉시 출력하도록 요청하고, 전용 스레드에서 다음 프레임을 기다리지 않고 디코딩된 프레임을 표시합니다. 저지연 요청 자체는 Qualcomm 디코더에만 적용되며, Spreadtrum을 포함한 다른 디코더에서는 이 설정이 전용 출력 스레드를 활성화합니다. 지연이 수십 밀리초 줄어들 수 있습니다. 화면에 깨짐이 나타나거나 멈추면 끄세요. 다음 연결부터 적용됩니다.</string>
     <string name="settings_wifi_channel_scan">Wi-Fi 채널 스캔</string>
-    <string name="settings_wifi_channel_scan_description">2.4 GHz Wi-Fi를 스캔하여 Wi-Fi Direct용으로 채널 1, 6, 11 중 가장 한산한 채널을 추천합니다. 정확히 채널 1, 6, 11에 있는 네트워크만 계산됩니다.</string>
+    <string name="settings_wifi_channel_scan_description">2.4GHz 및 5GHz 네트워크의 주파수 중첩으로 간섭을 추정합니다. 2.4GHz를 선택한 경우를 제외하고 5GHz를 우선합니다. 변경 사항은 다음 연결 시 적용됩니다.</string>
     <string name="settings_wifi_channel_scan_button">Wi-Fi 채널 스캔</string>
     <string name="settings_wifi_channel_scan_scanning">Wi-Fi 네트워크 스캔 중…</string>
-    <string name="settings_wifi_channel_scan_empty">채널 1, 6, 11에서 네트워크를 찾지 못했습니다. 해당 채널에 정확히 있는 네트워크만 계산됩니다.</string>
+    <string name="settings_wifi_channel_scan_empty">비교 대상 대역에서 네트워크를 찾지 못했습니다.</string>
     <string name="settings_wifi_channel_scan_channel">채널 %1$d: 네트워크 %2$d개, 가장 강한 신호 %3$d dBm</string>
     <string name="settings_wifi_channel_scan_channel_empty">채널 %1$d: 네트워크 없음</string>
     <string name="settings_wifi_channel_scan_recommend">추천 채널: %1$d</string>

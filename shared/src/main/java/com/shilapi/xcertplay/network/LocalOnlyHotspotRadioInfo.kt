@@ -15,7 +15,7 @@ import java.util.concurrent.Executor
  * The observer follows the reservation and publishes no SSID/password/client information.
  */
 internal class LocalOnlyHotspotRadioInfo(private val wifi: WifiManager) : Closeable {
-    data class Radio(val bssid: String?, val frequencyMHz: Int)
+    data class Radio(val bssid: String?, val frequencyMHz: Int, val widthMHz: String = "unknown")
 
     private data class Snapshot(val radios: List<Radio>, val changedNs: Long)
     @Volatile private var snapshot = Snapshot(emptyList(), System.nanoTime())
@@ -23,7 +23,7 @@ internal class LocalOnlyHotspotRadioInfo(private val wifi: WifiManager) : Closea
     private var unregister: Method? = null
     @Volatile private var watchedBssid: String? = null
     @Volatile private var diagnostic: ((String) -> Unit)? = null
-    private var lastFrequency: Int? = null
+    private var lastRadio: Radio? = null
     private var lastClientCount: Int? = null
     var unavailableReason: String? = null
         private set
@@ -50,7 +50,19 @@ internal class LocalOnlyHotspotRadioInfo(private val wifi: WifiManager) : Closea
                                 val frequency = (info.javaClass.getMethod("getFrequency").invoke(info) as Number).toInt()
                                 if (wifiFrequencyMhzToChannel(frequency) == null) return@runCatching null
                                 val mac = info.javaClass.getMethod("getBssid").invoke(info)?.toString()
-                                Radio(mac, frequency)
+                                // SoftApInfo uses different width constants from ScanResult.
+                                val width = runCatching {
+                                    (info.javaClass.getMethod("getBandwidth").invoke(info) as Number).toInt()
+                                }.getOrNull()
+                                Radio(mac, frequency, when (width) {
+                                    1, 2 -> "20"
+                                    3 -> "40"
+                                    4 -> "80"
+                                    5 -> "80+80"
+                                    6 -> "160"
+                                    11 -> "320"
+                                    else -> "unknown"
+                                })
                             }.getOrNull()
                         }
                         if (snapshot.radios != radios) snapshot = Snapshot(radios, System.nanoTime())
@@ -91,9 +103,9 @@ internal class LocalOnlyHotspotRadioInfo(private val wifi: WifiManager) : Closea
     @Synchronized private fun reportRadio() {
         val report = diagnostic ?: return
         val current = forBssid(watchedBssid) ?: return
-        if (lastFrequency == current.frequencyMHz) return
-        lastFrequency = current.frequencyMHz
-        report("LocalOnlyHotspot live radio frequency=${current.frequencyMHz}MHz channel=${wifiFrequencyMhzToChannel(current.frequencyMHz)}")
+        if (lastRadio == current) return
+        lastRadio = current
+        report("LocalOnlyHotspot live radio frequency=${current.frequencyMHz}MHz channel=${wifiFrequencyMhzToChannel(current.frequencyMHz)} widthMHz=${current.widthMHz}")
     }
 
     @Synchronized private fun reportClients(count: Int) {

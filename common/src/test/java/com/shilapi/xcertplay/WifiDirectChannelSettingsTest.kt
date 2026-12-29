@@ -3,6 +3,7 @@ package com.shilapi.xcertplay
 import android.app.AlertDialog
 import android.content.Context
 import android.content.pm.PackageManager
+import android.net.wifi.ScanResult
 import android.net.wifi.WifiManager
 import android.os.Looper
 import android.view.Gravity
@@ -190,6 +191,38 @@ class WifiDirectChannelSettingsTest {
         assertTrue(warned(wifiOn = false, fiveGhz = false))
         assertTrue(warned(wifiOn = false, fiveGhz = true))
         assertNotNull(findButton(controls(), activity.getString(R.string.settings_wifi_channel_scan_apply, 6)))
+    }
+
+    @Test fun scanUsesBondedWidthAndRespectsBandPreferenceAndHardware() {
+        val wifi = activity.getSystemService(Context.WIFI_SERVICE) as WifiManager
+        shadowOf(wifi).setIs5GHzBandSupported(true)
+        shadowOf(wifi).setScanResults(listOf(
+            ScanResult().apply {
+                frequency = 5180
+                channelWidth = ScanResult.CHANNEL_WIDTH_80MHZ
+                centerFreq0 = 5210
+                level = -40
+            },
+            ScanResult().apply { frequency = 2412; level = -50 },
+        ))
+        val method = WifiChannelScanner::class.java.getDeclaredMethod("scannedOutcome", WifiManager::class.java)
+            .apply { isAccessible = true }
+        fun scan() = method.invoke(WifiChannelScanner(activity), wifi) as WifiChannelScanner.Outcome.Scanned
+        assertEquals(149, scan().recommendedChannel)
+        AirPlayPersistence.saveWifiP2pPreferredChannel(activity, WifiP2pChannels.AUTO_2_4_GHZ)
+        assertEquals(6, scan().recommendedChannel)
+        AirPlayPersistence.saveWifiP2pPreferredChannel(activity, WifiP2pChannels.AUTO)
+        shadowOf(wifi).setIs5GHzBandSupported(false)
+        assertEquals(6, scan().recommendedChannel)
+    }
+
+    @Test fun fiveGHzRecommendationDoesNotWarnAboutSwitchingToTwoGHz() {
+        scanField("wifiChannelScanRecommendedChannel").set(activity, 149)
+        val view = controls()
+        assertFalse(findText(view, activity.getString(R.string.settings_wifi_channel_scan_band_change, "Auto", 149)))
+        val apply = requireNotNull(findButton(view, activity.getString(R.string.settings_wifi_channel_scan_apply, 149)))
+        apply.performClick()
+        assertEquals(149, AirPlayPersistence.loadWifiP2pPreferredChannel(activity))
     }
 
     @Test fun theBandWarningRuleCoversAutoAnd5GhzChoicesOnly() {

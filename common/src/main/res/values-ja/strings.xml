@@ -834,10 +834,10 @@
     <string name="settings_low_latency_decoder">低遅延デコード（実験的機能）</string>
     <string name="settings_low_latency_decoder_description">映像デコーダーに対し、フレームを保持せずデコード直後に出力するよう要求します。低遅延の要求自体はQualcomm製デコーダーにのみ適用されます。Spreadtrumを含む他のデコーダーでは、この設定でも専用スレッドが有効になります。専用スレッドで次のフレームの到着を待たずに表示し、数十ミリ秒の遅延を減らせる場合があります。映像が乱れたり停止したりする場合はオフにしてください。次回の接続から反映されます。</string>
     <string name="settings_wifi_channel_scan">Wi-Fiチャンネルスキャン</string>
-    <string name="settings_wifi_channel_scan_description">2.4 GHzのWi-Fiをスキャンし、Wi-Fi Direct向けにチャンネル1、6、11の中で最も空いているチャンネルを推奨します。チャンネル1、6、11ちょうどにあるネットワークだけが数えられます。</string>
+    <string name="settings_wifi_channel_scan_description">2.4 GHz と 5 GHz のネットワークの重なりから干渉を推定します。2.4 GHz を選択している場合を除き、5 GHz を優先します。変更は次回の接続時に有効になります。</string>
     <string name="settings_wifi_channel_scan_button">Wi-Fiチャンネルをスキャン</string>
     <string name="settings_wifi_channel_scan_scanning">Wi-Fiネットワークをスキャン中…</string>
-    <string name="settings_wifi_channel_scan_empty">チャンネル1、6、11にネットワークが見つかりませんでした。これらのチャンネルにあるネットワークだけが数えられます。</string>
+    <string name="settings_wifi_channel_scan_empty">比較対象の周波数帯にネットワークが見つかりません。</string>
     <string name="settings_wifi_channel_scan_channel">チャンネル%1$d：%2$dネットワーク、最強%3$d dBm</string>
     <string name="settings_wifi_channel_scan_channel_empty">チャンネル%1$d：ネットワークなし</string>
     <string name="settings_wifi_channel_scan_recommend">推奨チャンネル：%1$d</string>

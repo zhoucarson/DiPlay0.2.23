@@ -794,10 +794,10 @@
     <string name="settings_low_latency_decoder">低延迟解码（实验性）</string>
     <string name="settings_low_latency_decoder_description">要求视频解码器在每一帧解码后立即输出，而不是保留后续帧，并由专用线程立即显示每个已解码的帧，无需等待下一帧到达。低延迟请求本身仅适用于高通解码器；在包括 Spreadtrum 在内的其他解码器上，该选项仍会启用专用输出线程。可将延迟降低数十毫秒。如果画面出现花屏或卡住，请关闭。下次连接时生效。</string>
     <string name="settings_wifi_channel_scan">Wi-Fi 信道扫描</string>
-    <string name="settings_wifi_channel_scan_description">扫描 2.4 GHz Wi-Fi，为 Wi-Fi Direct 推荐 1、6、11 中最空闲的信道。仅统计恰好位于信道 1、6、11 上的网络。</string>
+    <string name="settings_wifi_channel_scan_description">根据 2.4 和 5 GHz 网络的频谱重叠估算干扰。优先推荐 5 GHz，已选 2.4 GHz 时只比较该频段。更改在下次连接时生效。</string>
     <string name="settings_wifi_channel_scan_button">扫描 Wi-Fi 信道</string>
     <string name="settings_wifi_channel_scan_scanning">正在扫描 Wi-Fi 网络…</string>
-    <string name="settings_wifi_channel_scan_empty">在信道 1、6、11 上未找到网络。仅统计恰好位于这些信道上的网络。</string>
+    <string name="settings_wifi_channel_scan_empty">在参与比较的频段中未发现网络。</string>
     <string name="settings_wifi_channel_scan_channel">信道 %1$d：%2$d 个网络，最强 %3$d dBm</string>
     <string name="settings_wifi_channel_scan_channel_empty">信道 %1$d：无网络</string>
     <string name="settings_wifi_channel_scan_recommend">推荐信道：%1$d</string>

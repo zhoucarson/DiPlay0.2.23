@@ -52,26 +52,33 @@ internal object P2pStartupRecovery {
     fun plan(stationFrequency: Int?, preferred: P2pCreationRequest? = null,
              preferredChannel: Int = WifiP2pChannels.AUTO,
              bandRequests: Boolean = true,
-             fiveGhz: Boolean = true): List<P2pCreationRequest> = buildList {
+             fiveGhz: Boolean = true,
+             lowLatencyMHz: List<Int> = emptyList()): List<P2pCreationRequest> = buildList {
         WifiP2pChannels.frequencyMhz(preferredChannel)?.let {
             add(P2pCreationRequest(P2pCreationMode.PREFERRED_CHANNEL, it))
             return@buildList
         }
+        val stationOnFiveGhz = WifiP2pBand.FIVE_GHZ.contains(stationFrequency)
+        if (fiveGhz && preferredChannel != WifiP2pChannels.AUTO_2_4_GHZ) {
+            lowLatencyMHz.distinct().mapNotNull(::rememberedFrequency).filterTo(this) {
+                it.mode == P2pCreationMode.FIXED_5_GHZ && (!stationOnFiveGhz || it.frequencyMHz == stationFrequency)
+            }
+        }
         WifiP2pChannels.band(preferredChannel)?.let {
-            addAll(bandPlan(stationFrequency, it, bandRequests))
+            val tried = mapNotNull { request -> request.frequencyMHz }
+            addAll(bandPlan(stationFrequency, it, bandRequests).filterNot { request -> request.frequencyMHz in tried })
             return@buildList
         }
         val aligned24 = stationFrequency != null && stationFrequency in 2412..2462 &&
             (stationFrequency - 2412) % 5 == 0
         val aligned5 = stationFrequency in listOf(5180, 5200, 5220, 5240, 5745, 5765, 5785, 5805, 5825)
-        val frequencies = mutableSetOf<Int>()
+        val frequencies = mapNotNullTo(mutableSetOf()) { it.frequencyMHz }
         fun channel(mode: P2pCreationMode, frequency: Int) {
             if (frequencies.add(frequency)) add(P2pCreationRequest(mode, frequency))
         }
         // A station on 5 GHz shares the radio with the group: another 5 GHz channel makes the radio
         // switch between the two, which on a BYD Tang (station 5200, group 5745) stalled video
         // for 0.6-2 s and starved music. A 2.4 GHz group runs alongside without switching.
-        val stationOnFiveGhz = stationFrequency != null && stationFrequency in 5150..5895
         val remembered = preferred?.frequencyMHz?.let(::rememberedFrequency)
             ?.takeIf { fiveGhz || it.frequencyMHz!! !in 5150..5895 }
         val rememberedSwitches = stationOnFiveGhz && remembered != null &&
@@ -120,11 +127,12 @@ internal object P2pStartupRecovery {
         preferredChannel: Int = WifiP2pChannels.AUTO,
         bandRequests: Boolean = true,
         fiveGhz: Boolean = true,
+        lowLatencyMHz: List<Int> = emptyList(),
         busyCause: (P2pCreateRejected) -> IOException? = { null },
         legacyHotspotOn: () -> Boolean? = { null },
         request: (P2pCreationRequest) -> Unit,
     ): P2pCreationRequest {
-        val modes = plan(stationFrequency, preferred, preferredChannel, bandRequests, fiveGhz)
+        val modes = plan(stationFrequency, preferred, preferredChannel, bandRequests, fiveGhz, lowLatencyMHz)
         var lastRejection: P2pCreateRejected? = null
         for ((index, mode) in modes.withIndex()) {
             var retriedBusy = false

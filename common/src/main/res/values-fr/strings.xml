@@ -829,10 +829,10 @@
     <string name="settings_low_latency_decoder">Décodage à faible latence (expérimental)</string>
     <string name="settings_low_latency_decoder_description">Demande aux décodeurs vidéo de sortir chaque image dès qu’elle est décodée au lieu de retenir les suivantes, et affiche chaque image décodée depuis un fil dédié sans attendre l’arrivée de la suivante. La demande de faible latence elle-même s’applique aux décodeurs Qualcomm ; sur les autres décodeurs, y compris Spreadtrum, l’option active tout de même le fil de sortie dédié. Peut réduire le délai de quelques dizaines de millisecondes. Désactivez cette option si l’image présente des artefacts ou se fige. S’applique à la prochaine connexion.</string>
     <string name="settings_wifi_channel_scan">Analyse des canaux Wi-Fi</string>
-    <string name="settings_wifi_channel_scan_description">Analyse le Wi-Fi 2,4 GHz et recommande le plus silencieux des canaux 1, 6 et 11 pour Wi-Fi Direct. Seuls les réseaux sur exactement les canaux 1, 6 et 11 sont comptés.</string>
+    <string name="settings_wifi_channel_scan_description">Estime les interférences dues au chevauchement des réseaux 2,4 et 5 GHz. Privilégie le 5 GHz sauf si vous avez choisi le 2,4 GHz. Les modifications prendront effet à la prochaine connexion.</string>
     <string name="settings_wifi_channel_scan_button">Analyser les canaux Wi-Fi</string>
     <string name="settings_wifi_channel_scan_scanning">Analyse des réseaux Wi-Fi…</string>
-    <string name="settings_wifi_channel_scan_empty">Aucun réseau trouvé sur les canaux 1, 6 ou 11. Seuls les réseaux sur exactement ces canaux sont comptés.</string>
+    <string name="settings_wifi_channel_scan_empty">Aucun réseau détecté dans les bandes comparées.</string>
     <string name="settings_wifi_channel_scan_channel">Canal %1$d : %2$d réseaux, le plus fort %3$d dBm</string>
     <string name="settings_wifi_channel_scan_channel_empty">Canal %1$d : aucun réseau</string>
     <string name="settings_wifi_channel_scan_recommend">Canal recommandé : %1$d</string>

@@ -821,10 +821,10 @@
     <string name="settings_low_latency_decoder">Decodificação de baixa latência (experimental)</string>
     <string name="settings_low_latency_decoder_description">Pede aos decodificadores de vídeo que emitam cada quadro assim que é decodificado em vez de segurar os próximos, e mostra cada quadro decodificado a partir de uma thread dedicada sem esperar o próximo chegar. O pedido de baixa latência em si vale para decodificadores Qualcomm; em outros decodificadores, incluindo Spreadtrum, a opção ainda ativa a thread de saída dedicada. Pode reduzir o atraso em dezenas de milissegundos. Desligue se a imagem mostrar artefatos ou congelar. Vale na próxima conexão.</string>
     <string name="settings_wifi_channel_scan">Busca de canais Wi-Fi</string>
-    <string name="settings_wifi_channel_scan_description">Faz uma busca no Wi-Fi de 2,4 GHz e recomenda o mais livre entre os canais 1, 6 e 11 para o Wi-Fi Direct. Só são contadas as redes exatamente nos canais 1, 6 e 11.</string>
+    <string name="settings_wifi_channel_scan_description">Estima a interferência pela sobreposição de redes de 2,4 e 5 GHz. Prioriza 5 GHz, a menos que você tenha escolhido 2,4 GHz. As alterações serão aplicadas na próxima conexão.</string>
     <string name="settings_wifi_channel_scan_button">Buscar canais Wi-Fi</string>
     <string name="settings_wifi_channel_scan_scanning">Procurando redes Wi-Fi…</string>
-    <string name="settings_wifi_channel_scan_empty">Nenhuma rede encontrada nos canais 1, 6 ou 11. Só são contadas as redes exatamente nesses canais.</string>
+    <string name="settings_wifi_channel_scan_empty">Nenhuma rede encontrada nas bandas comparadas.</string>
     <string name="settings_wifi_channel_scan_channel">Canal %1$d: %2$d redes, a mais forte com %3$d dBm</string>
     <string name="settings_wifi_channel_scan_channel_empty">Canal %1$d: nenhuma rede</string>
     <string name="settings_wifi_channel_scan_recommend">Canal recomendado: %1$d</string>

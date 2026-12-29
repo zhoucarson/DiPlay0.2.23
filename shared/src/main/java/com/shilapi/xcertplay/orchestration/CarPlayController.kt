@@ -2047,6 +2047,13 @@ class CarPlayController(
             private val addressFamilyJudged = AtomicBoolean(false)
             @Volatile private var eventConnectionMissing = false
 
+            override fun onTimingWindow(session: AirPlaySession, p95Ms: Double, jitterMs: Double) {
+                val manager = hotspot ?: return
+                if (isStaleWirelessRun(generation) || activeSession !== session ||
+                    !wirelessConnectionProof.isConfirmed(generation, session)) return
+                manager.onTimingWindow(p95Ms, jitterMs)
+            }
+
             override fun onTcpAccepted(event: AirPlayTcpAccepted) {
                 if (isStaleWirelessRun(generation)) return
                 if (watchdog.accepted(event)) {

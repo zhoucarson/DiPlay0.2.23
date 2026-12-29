@@ -7,6 +7,27 @@ import org.junit.Test
 import java.io.IOException
 
 class P2pStartupRecoveryTest {
+    @Test fun measuredChannelsPrecedeAlignmentAndKeepTheRemainingFallbacks() {
+        val measured = listOf(5745, 5805)
+        assertEquals(P2pStartupRecovery.plan(5200), P2pStartupRecovery.plan(5200, lowLatencyMHz = measured))
+        val tried = mutableListOf<Int?>()
+        P2pStartupRecovery.create(2412, {}, lowLatencyMHz = measured) {
+            tried += it.frequencyMHz
+            if (it.frequencyMHz != 2412) throw P2pCreateRejected(WifiP2pManager.ERROR, "rejected")
+        }
+        assertEquals(listOf(5745, 5805, 2412), tried)
+        val five = P2pStartupRecovery.plan(2412, preferredChannel = WifiP2pChannels.AUTO_5_GHZ, lowLatencyMHz = measured)
+        assertEquals(measured, five.take(2).map { it.frequencyMHz })
+        assertEquals(1, five.count { it.frequencyMHz == 5745 })
+        assertTrue(five.all { it.mode == P2pCreationMode.BAND_5_GHZ || it.mode == P2pCreationMode.FIXED_5_GHZ })
+        for (channel in listOf(36, 6, WifiP2pChannels.AUTO_2_4_GHZ)) {
+            assertEquals(P2pStartupRecovery.plan(2412, preferredChannel = channel),
+                P2pStartupRecovery.plan(2412, preferredChannel = channel, lowLatencyMHz = measured))
+        }
+        assertEquals(P2pStartupRecovery.plan(2412, fiveGhz = false),
+            P2pStartupRecovery.plan(2412, fiveGhz = false, lowLatencyMHz = measured))
+    }
+
     @Test fun legacyHotspotConflictIsReportedOnlyAfterAutomaticFallbacksFail() {
         val attempted = mutableListOf<P2pCreationRequest>()
         val rejection = P2pCreateRejected(WifiP2pManager.ERROR, "generic error", 4)

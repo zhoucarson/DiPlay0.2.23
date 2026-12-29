@@ -16,7 +16,11 @@ import java.util.concurrent.atomic.AtomicBoolean
  * transmit stamps. The resulting offset and round-trip time steer a local monotonic clock onto
  * the phone's media-clock domain, which /feedback reports.
  */
-class NtpClock : Closeable {
+class NtpClock(
+    private val onWindow: (Double, Double) -> Unit = { _, _ -> },
+    private val report: (String) -> Unit = {},
+) : Closeable {
+    private val latency = TimingLatency()
     private val running = AtomicBoolean(false)
     private val socketLock = Any()
     private val clockLock = Any()
@@ -65,6 +69,7 @@ class NtpClock : Closeable {
         }
         sender?.interrupt()
         receiver?.interrupt()
+        latency.finish()?.log?.let(report)
     }
 
     private fun runSender() {
@@ -147,6 +152,11 @@ class NtpClock : Closeable {
         val offset = t2.subtract(t1).add(t3.subtract(t4)).toDouble() * 0.5 / TWO32_DOUBLE
         val rtt = t4.subtract(t1).subtract(t3.subtract(t2)).toDouble() / TWO32_DOUBLE
         if (rtt < 0.0) return
+        // Include slow replies before the clock filter selects the minimum RTT.
+        latency.record(rtt * 1000)?.let {
+            report(it.log)
+            if (it.learn) onWindow(it.p95Ms, it.jitterMs)
+        }
 
         if (rtt < pickRtt) {
             pickRtt = rtt

@@ -59,6 +59,9 @@ class WifiP2pGroupManager(
     private var rememberedAttempt: P2pConfigurationMemory.Record? = null
     private var pendingSuccess: (() -> Boolean)? = null
     private var carPlayConfirmed = false
+    private var promotedAttempt: P2pConfigurationMemory.Quality? = null
+    private var measuredFrequency: Int? = null
+    private var measuredStation: Int? = null
     private val ownership = appContext.getSharedPreferences("carplay_wifi_p2p", Context.MODE_PRIVATE)
     private val ssidPrefix by lazy {
         // ANDROID_ID is scoped to the signing key, user and device on our supported OS versions.
@@ -134,9 +137,16 @@ class WifiP2pGroupManager(
             if (!fiveGhz && preferredChannel == WifiP2pChannels.AUTO) {
                 diagnostic("Wi-Fi P2P 5 GHz skipped: the Wi-Fi chip reports no 5 GHz band")
             }
+            val autoFive = preferredChannel == WifiP2pChannels.AUTO || preferredChannel == WifiP2pChannels.AUTO_5_GHZ
+            val recent = if (fiveGhz && autoFive) {
+                configurationMemory.recentLatency(stationFrequency, legacyChannels)
+            } else emptyList()
+            val learned = recent.filter { it.lowLatency }
+            val rankedMHz = learned.map { it.frequency }
             val remembered = configurationMemory.read()
+            val slow = recent.any { !it.lowLatency && it.frequency == remembered?.request?.frequencyMHz }
             val preferred = remembered?.takeIf {
-                preferredChannel == WifiP2pChannels.AUTO && it.stationMHz == stationFrequency
+                preferredChannel == WifiP2pChannels.AUTO && it.stationMHz == stationFrequency && !slow
             }
             diagnostic("Wi-Fi P2P channel preference=${WifiP2pChannels.describe(preferredChannel)} " +
                 "frequencyMHz=${WifiP2pChannels.frequencyMhz(preferredChannel) ?: "auto"}")
@@ -144,10 +154,12 @@ class WifiP2pGroupManager(
                 WifiP2pChannels.band(preferredChannel) != null -> "Wi-Fi P2P remembered skipped=band_preference"
                 preferredChannel != WifiP2pChannels.AUTO -> "Wi-Fi P2P remembered skipped=manual_channel"
                 preferred != null -> {
-                    val position = if (P2pStartupRecovery.plan(stationFrequency, preferred.request).first() == preferred.request)
+                    val position = if (P2pStartupRecovery.plan(stationFrequency, preferred.request,
+                        fiveGhz = fiveGhz, lowLatencyMHz = rankedMHz).first() == preferred.request)
                         "first" else "deferred"
                     "Wi-Fi P2P remembered $position mode=${preferred.request.mode} frequencyMHz=${preferred.request.frequencyMHz ?: "auto"}"
                 }
+                slow -> "Wi-Fi P2P remembered skipped=high_latency"
                 remembered != null -> "Wi-Fi P2P remembered skipped=station_channel_changed"
                 else -> "Wi-Fi P2P remembered unavailable"
             })
@@ -193,6 +205,7 @@ class WifiP2pGroupManager(
                 // Band-only requests need the API 29 WifiP2pConfig; the legacy path pins channels.
                 bandRequests = !legacyChannels,
                 fiveGhz = fiveGhz,
+                lowLatencyMHz = rankedMHz,
                 beforeRetry = {
                     ensureStartActive(attempt)
                     // Do not cancel discovery, toggle Wi-Fi, or remove a newly observed group.
@@ -212,7 +225,22 @@ class WifiP2pGroupManager(
                 request = { selection ->
                     ensureStartActive(attempt)
                     if (remainingNanos(deadlineNanos) == 0L) throw IOException("Wi-Fi Direct startup timed out")
-                    if (legacyChannels) requestLegacyOperatingChannel(attempt, p2pChannel, selection)
+                    val promoted = learned.firstOrNull {
+                        it.frequency == selection.frequencyMHz && selection.mode == P2pCreationMode.FIXED_5_GHZ
+                    }
+                    if (promoted != null) {
+                        diagnostic("Wi-Fi P2P low latency frequencyMHz=${promoted.frequency} verified=${!legacyChannels} " +
+                            "p95Ms=${promoted.p95} jitterMs=${promoted.jitter}")
+                    }
+                    synchronized(stateLock) { promotedAttempt = promoted }
+                    if (legacyChannels) {
+                        try {
+                            requestLegacyOperatingChannel(attempt, p2pChannel, selection)
+                        } catch (failure: P2pCreateRejected) {
+                            if (promoted != null && failure.reason == WifiP2pManager.ERROR) configurationMemory.forget(promoted)
+                            throw failure
+                        }
+                    }
                     val config = if (legacyChannels || selection.mode == P2pCreationMode.SYSTEM_DEFAULT) null else {
                         P2pConfigBuildDiagnostics.build(Build.VERSION.SDK_INT, selection, diagnostic) {
                             val builder = WifiP2pConfig.Builder()
@@ -252,6 +280,7 @@ class WifiP2pGroupManager(
                         }
                         awaitGroupCreated(attempt, request, deadlineNanos, timeoutMillis)
                     } catch (failure: P2pCreateRejected) {
+                        if (promoted != null && failure.reason == WifiP2pManager.ERROR) configurationMemory.forget(promoted)
                         if (usingRemembered && failure.reason == WifiP2pManager.ERROR && preferred != null) {
                             if (configurationMemory.forget(preferred)) diagnostic("Wi-Fi P2P remembered cleared=create_rejected")
                         }
@@ -275,6 +304,12 @@ class WifiP2pGroupManager(
             }
             diagnostic("Wi-Fi P2P ready mode=${creation.mode} band=${group.bandLabel} channel=${group.channel} " +
                 "frequencyMHz=${group.frequencyMHz} verified=${!legacyChannels}")
+            val liveFrequency = group.frequencyMHz.takeUnless { legacyChannels }
+            val liveStation = readStation().alignmentFrequency
+            val width = appContext.getSystemService(WifiManager::class.java).cachedWidth(group.bssid, liveFrequency)
+            diagnostic("Wi-Fi P2P radio actualChannel=${if (legacyChannels) "unknown" else group.channel} " +
+                "actualMHz=${liveFrequency ?: "unknown"} cachedWidthMHz=$width " +
+                "stationMHz=${liveStation ?: "unknown"} concurrency=${concurrencyLabel(liveStation, liveFrequency)}")
             if (legacyChannels) {
                 diagnostic("Wi-Fi P2P channel requestedMHz=${creation.frequencyMHz ?: "auto"} " +
                     "actualMHz=unavailable matched=unverified")
@@ -296,6 +331,17 @@ class WifiP2pGroupManager(
                 ensureStartActiveLocked(attempt)
                 created = true
                 startAttempt = null
+                // Android 9 and earlier expose only the request. Never attribute a driver override
+                // to the requested channel, or learn an unpinned legacy system default.
+                val frequency = if (legacyChannels) creation.frequencyMHz else liveFrequency
+                if (frequency != null && P2pStartupRecovery.rememberedFrequency(frequency)?.mode == P2pCreationMode.FIXED_5_GHZ) {
+                    measuredFrequency = frequency
+                    measuredStation = liveStation
+                }
+                if (promotedAttempt?.frequency != frequency) {
+                    promotedAttempt?.let(configurationMemory::forget)
+                    promotedAttempt = null
+                }
                 // Manual experiments must not replace the proven automatic configuration.
                 pendingSuccess = if (!legacyChannels && preferredChannel == WifiP2pChannels.AUTO) {
                     {
@@ -313,11 +359,21 @@ class WifiP2pGroupManager(
 
     override fun onCarPlayConfirmed() = synchronized(stateLock) {
         if (closed || !created || carPlayConfirmed) return@synchronized
+        carPlayConfirmed = true
         val save = pendingSuccess ?: return@synchronized
         // Storage failure must not interrupt a working CarPlay session.
-        carPlayConfirmed = true
         val saved = runCatching { save() }.getOrDefault(false)
         diagnostic("Wi-Fi P2P remembered saved=$saved proof=authenticated_first_frame")
+    }
+
+    override fun onTimingWindow(p95Ms: Double, jitterMs: Double) = synchronized(stateLock) {
+        val frequency = measuredFrequency ?: return@synchronized
+        if (!carPlayConfirmed || closed || !created) return@synchronized
+        val legacy = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q
+        if (readStation().alignmentFrequency != measuredStation) return@synchronized
+        configurationMemory.recordLatency(frequency, measuredStation, legacy, p95Ms, jitterMs)
+        diagnostic("Wi-Fi P2P latency frequencyMHz=$frequency verified=${!legacy} stationMHz=${measuredStation ?: "none"} " +
+            "p95Ms=$p95Ms jitterMs=$jitterMs")
     }
 
     override fun close() {
@@ -328,6 +384,7 @@ class WifiP2pGroupManager(
         synchronized(stateLock) {
             if (closed) return
             closed = true
+            if (!carPlayConfirmed) promotedAttempt?.let(configurationMemory::forget)
             if (!carPlayConfirmed) rememberedAttempt?.let {
                 if (configurationMemory.forget(it)) diagnostic("Wi-Fi P2P remembered cleared=session_unconfirmed")
             }

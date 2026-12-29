@@ -48,6 +48,9 @@ internal class WirelessConnectionProof<S : Any> {
     }
 
 
+    @Synchronized fun isConfirmed(generation: Int, session: S): Boolean =
+        this.generation == generation && this.session === session && authenticated && rendered
+
     @Synchronized fun hasActiveSession(generation: Int): Boolean =
         this.generation == generation && session != null
     @Synchronized fun hasRenderedFrame(generation: Int): Boolean =

@@ -49,6 +49,9 @@ interface WirelessHotspotManager : Closeable {
     /** The authenticated wireless session has rendered CarPlay; AP creation alone is insufficient. */
     fun onCarPlayConfirmed() {}
 
+    /** A full RTT window for the currently authenticated, rendering wireless session. */
+    fun onTimingWindow(p95Ms: Double, jitterMs: Double) {}
+
     /** Counts reported by the framework, when available; never contains station identities. */
     fun connectionDiagnosticSnapshot(): String = "association=not_exposed"
 }
