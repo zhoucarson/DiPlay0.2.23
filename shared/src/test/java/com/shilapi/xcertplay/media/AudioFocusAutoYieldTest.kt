@@ -37,6 +37,34 @@ class AudioFocusAutoYieldTest {
         VolumeTrackingAudioTrack.volumes.clear()
     }
 
+    @Test fun phonePauseSilencesOnlyCurrentMusicBeforeTeardownEvenWithoutFocus() {
+        val coordinator = coordinator(enabled = false)
+        val music = track(); val other = track(); val next = track()
+        coordinator.acquire(music, AudioChannel.MEDIA, attributes, music = true)
+        coordinator.acquire(other, AudioChannel.MEDIA, attributes)
+        coordinator.onIphonePlayback(false)
+        assertEquals(listOf(0f), volumes(music))
+        coordinator.onIphonePlayback(true)
+        assertEquals(listOf(0f, 1f), volumes(music))
+        coordinator.onIphonePlayback(false)
+        coordinator.release(music)
+        coordinator.acquire(next, AudioChannel.MEDIA, attributes, music = true)
+        assertTrue(volumes(next).isEmpty())
+        assertTrue(volumes(other).isEmpty())
+    }
+
+    @Test fun phoneResumeRespectsDuckingAndFocusGainCannotUndoPause() {
+        val coordinator = coordinator()
+        val music = track()
+        coordinator.acquire(music, AudioChannel.MEDIA, attributes, music = true)
+        coordinator.onIphonePlayback(false)
+        coordinator.onExternalFocusChange(AudioManager.AUDIOFOCUS_GAIN)
+        coordinator.onExternalFocusChange(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK)
+        assertEquals(listOf(0f), volumes(music))
+        coordinator.onIphonePlayback(true)
+        assertEquals(listOf(0f, 0.2f), volumes(music))
+    }
+
     @Test fun transientLossMutesOnlyMediaAndGainPreservesUserStreamVolume() {
         val coordinator = coordinator()
         val media = track(); val phone = track(); val assistant = track(); val navigation = track()

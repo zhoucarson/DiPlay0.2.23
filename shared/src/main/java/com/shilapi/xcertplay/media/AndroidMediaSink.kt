@@ -48,7 +48,13 @@ internal class AudioFocusCoordinator(
     /** A change Android sent to this coordinator's own music request, outside its monitor; not external changes. */
     private val onMediaFocusChange: (Int) -> Unit = {},
 ) {
-    private data class Entry(val channel: AudioChannel, val attributes: AudioAttributes, var appliedVolume: Float = FULL_VOLUME)
+    private data class Entry(
+        val channel: AudioChannel,
+        val attributes: AudioAttributes,
+        val music: Boolean,
+        var pausedByPhone: Boolean = false,
+        var appliedVolume: Float = FULL_VOLUME,
+    )
 
     private val manager = context?.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
     private val active = LinkedHashMap<AudioTrack, Entry>()
@@ -98,11 +104,24 @@ internal class AudioFocusCoordinator(
         }
 
     @Synchronized
-    fun acquire(track: AudioTrack, channel: AudioChannel, attributes: AudioAttributes) {
-        if (closed || !enabled || manager == null || channel == AudioChannel.NAVIGATION) return
-        active[track] = Entry(channel, attributes)
+    fun acquire(track: AudioTrack, channel: AudioChannel, attributes: AudioAttributes, music: Boolean = false) {
+        if (closed || channel == AudioChannel.NAVIGATION) return
+        if ((!enabled || manager == null) && !music) return
+        active[track] = Entry(channel, attributes, music)
         refreshRequest()
         applyMediaVolume(track, active.getValue(track))
+    }
+
+    // The phone can keep sending AAC for seconds after a pause. Let the track drain silently
+    // so a resume on the same stream never has to play through a frozen queue.
+    @Synchronized
+    fun onIphonePlayback(playing: Boolean) {
+        active.forEach { (track, entry) ->
+            if (entry.music) {
+                entry.pausedByPhone = !playing
+                applyMediaVolume(track, entry)
+            }
+        }
     }
 
     @Synchronized
@@ -135,6 +154,7 @@ internal class AudioFocusCoordinator(
     }
 
     private fun refreshRequest() {
+        if (!enabled || manager == null) return
         val primary = active.values.maxByOrNull { it.channel.focusPriority() }
         if (primary == null) {
             focusGeneration += 1
@@ -142,12 +162,12 @@ internal class AudioFocusCoordinator(
             request = null
             requestedChannel = null
             mediaVolume = FULL_VOLUME
-            manager?.let { abandoned?.abandon(it) }
+            abandoned?.abandon(manager)
             return
         }
         if (request != null && requestedChannel == primary.channel) return
         focusGeneration += 1
-        manager?.let { request?.abandon(it) }
+        request?.abandon(manager)
         val gain = when (primary.channel) {
             AudioChannel.MEDIA -> AudioManager.AUDIOFOCUS_GAIN
             AudioChannel.PHONE -> AudioManager.AUDIOFOCUS_GAIN_TRANSIENT
@@ -159,7 +179,7 @@ internal class AudioFocusCoordinator(
         val next = AudioFocusRequestCompat(gain, primary.attributes, currentListener, Handler(Looper.getMainLooper()))
         request = next
         requestedChannel = primary.channel
-        val result = manager?.let(next::request)
+        val result = next.request(manager)
         if (result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) setMediaVolume(FULL_VOLUME)
         val line = "Audio: focus requested channel=${primary.channel.reportName()} gain=$gain granted=$result " +
             "activeTracks=${active.size}"
@@ -175,9 +195,11 @@ internal class AudioFocusCoordinator(
     private fun applyMediaVolume(track: AudioTrack, entry: Entry) {
         // Telephony and assistant speech remain audible, and navigation never enters this map.
         // This changes only the renderer's relative gain, never Android's user stream volume.
-        if (entry.channel != AudioChannel.MEDIA || entry.appliedVolume == mediaVolume) return
-        val applied = runCatching { track.setStereoVolume(mediaVolume, mediaVolume) == AudioTrack.SUCCESS }.getOrDefault(false)
-        if (applied) entry.appliedVolume = mediaVolume
+        val volume = if (entry.pausedByPhone) 0f else mediaVolume
+        if (entry.channel != AudioChannel.MEDIA || entry.appliedVolume == volume) return
+        val applied = runCatching { track.setStereoVolume(volume, volume) == AudioTrack.SUCCESS }.getOrDefault(false)
+        if (applied) entry.appliedVolume = volume
+        if (entry.music) report("Audio: music gain=$volume applied=$applied phonePaused=${entry.pausedByPhone}")
     }
 
     private fun AudioChannel.focusPriority(): Int = when (this) {
@@ -282,6 +304,8 @@ class AndroidMediaSink(
         audioFocusCoordinator.onExternalFocusChange(change)
         onMediaFocusChange(change)
     }
+
+    fun onIphonePlayback(playing: Boolean) = audioFocusCoordinator.onIphonePlayback(playing)
 
     /** DiPlay's music focus changed, through the media-key session or the sink's own request; any thread. */
     private fun onMediaFocusChange(change: Int) {
@@ -2215,6 +2239,7 @@ private class AudioRenderer(
         // quick calls; they never wait for the worker thread or for the
         // vendor codec stop that release() may block in.
         stopTrackNow()
+        if (format.audioType == "media") report("Audio: media track stopped")
         NavigationPlayback.close(navigationPlaybackToken)
         thread.interrupt()
     }
@@ -2537,7 +2562,8 @@ private class AudioRenderer(
             Log.i(TAG, "audio focus skipped channel=NAVIGATION; overlays without ducking")
             return
         }
-        track?.let { audioFocusCoordinator.acquire(it, channel, attributes) }
+        val music = format.payloadType == AudioChannelMapper.STREAM_TYPE_MAIN_HIGH_AUDIO && format.audioType == "media"
+        track?.let { audioFocusCoordinator.acquire(it, channel, attributes, music) }
     }
 
     private fun abandonAudioFocus() {
@@ -2886,6 +2912,7 @@ private class AudioRenderer(
         headAtPlaybackStart = track.playbackHeadPosition
         clockTrim?.measureAgain()
         track.play()
+        if (format.audioType == "media") report("Audio: media track playing")
         focusRestart?.played()
         playbackStarted = true
         trackStall?.clear()

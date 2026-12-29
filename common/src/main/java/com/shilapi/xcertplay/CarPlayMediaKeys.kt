@@ -136,6 +136,8 @@ internal object CarPlayMediaKeys {
 
     /** The iPhone started or stopped playing; may run on any thread. */
     private fun onIphonePlaying(expected: CarPlayController, playing: Boolean) {
+        val background = CarPlayBackgroundSession.snapshot()
+        if (background?.controller === expected) background.sink.onIphonePlayback(playing)
         mainHandler.post { synchronized(this) { if (controller === expected) vehicleMute?.playbackChanged() } }
         if (playing) mainHandler.post {
             val askPlayer = synchronized(this) {

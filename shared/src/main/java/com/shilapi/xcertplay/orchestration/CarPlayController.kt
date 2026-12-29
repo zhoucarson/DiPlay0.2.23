@@ -1096,7 +1096,10 @@ class CarPlayController(
             playbackStatus.acceptUpdate(frame)?.let { it to (it.playing != previousPlaying) }
         }?.let { (update, playingChanged) ->
             nowPlayingListener?.invoke(update)
-            if (playingChanged) playbackListener?.invoke(update.playing)
+            if (playingChanged) {
+                debugLog("Audio: iPhone playing=${update.playing}")
+                playbackListener?.invoke(update.playing)
+            }
         }
     }
 
