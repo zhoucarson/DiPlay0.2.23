@@ -591,8 +591,7 @@ open class CarPlayHostActivity : ComponentActivity() {
     private val hevcDecoders by lazy { HevcSupport.decoders() }
     /** The codec a session asks for: the HEVC setting falls back to H.264 without a decoder for it (#727). */
     private val sessionHevc: Boolean
-        get() = !CarPlayBackgroundSession.hevc.fallback &&
-            HevcSupport.usable(hevcMode, hevcSoftwareDecoderEnabled, hevcDecoders)
+        get() = CarPlayBackgroundSession.hevc.requestsHevc(hevcMode, hevcSoftwareDecoderEnabled, hevcDecoders)
     private var advancedAudioChannelMappingSupported = false
     private var advancedAudioChannelMapping = false
     private var navigationStreamType = 14
@@ -5808,7 +5807,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         when (event) {
             is MainVideoEvent.Rendered -> connection.rendered(event)
             is MainVideoEvent.HevcFailure -> {
-                if (pendingDisplaySize != null || resizeTouchSuppressed || activeDisplaySize == null ||
+                if (pendingDisplaySize != null || resizeBridge?.visibility == View.VISIBLE || activeDisplaySize == null ||
                     !connection.beginFallback()) return
                 appendLog("HEVC failure=$event, reconnecting with H.264")
                 if (menuOpen) recoveryPendingAfterMenu = true

@@ -26,6 +26,7 @@ import android.widget.ImageView
 import android.widget.SeekBar
 import android.widget.Switch
 import android.widget.RadioButton
+import com.shilapi.xcertplay.airplay.MainVideoEvent
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.activity.ComponentActivity
@@ -1296,6 +1297,17 @@ class CarPlayHostSettingsTest {
         invoke("cancelSettingsEdits")
         assertSame(controller, field("controller"))
         assertEquals(0, field("restartGeneration"))
+    }
+
+    @Test fun hevcFailureAfterResizeDoesNotRequireAnotherTouch() {
+        attachController()
+        setField("resizeTouchSuppressed", true)
+        activity.onMainVideo(MainVideoEvent.HevcFailure.CONFIGURATION)
+        assertTrue(CarPlayBackgroundSession.hevc.fallback)
+        assertEquals(1, field("restartGeneration"))
+        activity.onMainVideo(MainVideoEvent.HevcFailure.RUNTIME)
+        assertEquals(1, field("restartGeneration"))
+        assertEquals(HevcMode.AUTO, AirPlayPersistence.loadHevcMode(activity))
     }
 
     @Test fun hevcSelectionIsStagedUntilSaved() {

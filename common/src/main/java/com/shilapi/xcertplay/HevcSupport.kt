@@ -16,6 +16,9 @@ internal class HevcConnection {
 
     val listeners = mutableSetOf<() -> Unit>()
 
+    fun requestsHevc(mode: HevcMode, softwareChosen: Boolean, decoders: List<HevcSupport.Decoder>) =
+        !fallback && HevcSupport.usable(mode, softwareChosen, decoders)
+
     fun beginFallback(): Boolean {
         if (fallback) return false
         fallback = true

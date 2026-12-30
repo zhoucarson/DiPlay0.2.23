@@ -364,7 +364,16 @@ class AndroidMediaSink(
     @Volatile private var mainVideoHandler: ((MainVideoEvent, () -> Boolean) -> Unit)? = null
 
     override fun setMainVideoHandler(handler: (MainVideoEvent, () -> Boolean) -> Unit) {
-        mainVideoHandler = handler
+        synchronized(videoOwnershipLock) {
+            if (videoClosed) return
+            // A replacement SETUP may not have a preceding stream-inactive callback.
+            if (mainVideoHandler != null) {
+                videoDecoders[MAIN_SCREEN_TYPE]?.let { retire(MAIN_SCREEN_TYPE, it) }
+                lastVideoConfig.remove(MAIN_SCREEN_TYPE)
+                pendingVideoCodec.remove(MAIN_SCREEN_TYPE)
+            }
+            mainVideoHandler = handler
+        }
     }
 
     private val videoDiagnosticHandlers = ConcurrentHashMap<Int, (String) -> Unit>()
@@ -1065,6 +1074,15 @@ internal data class DecoderAttempt(
     val mtkMode: MtkDecoderMode = MtkDecoderMode.NONE,
 )
 
+/** A MIME-only factory may silently choose software even on a hardware-capable unit. */
+internal fun hardwareDecoderAttempts(attempts: List<DecoderAttempt>, names: List<String>) = buildList {
+    for (attempt in attempts) {
+        if (attempt.codecName == null) {
+            for (name in names) add(attempt.copy(codecName = name))
+        } else if (attempt.codecName in names) add(attempt)
+    }
+}
+
 /**
  * Configure attempts in order. Some vendor decoders (e.g. MediaTek c2.mtk.avc.decoder) reject the tuned
  * parameters with BAD_VALUE, so a minimal format and then software follow. An [operatingRate] is tried
@@ -1336,11 +1354,18 @@ private class VideoDecoder(
                         is VideoJob.Resync -> recover("video queue overflow")
                         null -> Unit
                     }
-                    if (outputThread == null) decoder?.let(::drainOutput)
+                    if (outputThread == null) {
+                        try {
+                            decoder?.let(::drainOutput)
+                        } catch (error: Exception) {
+                            onJobFailure("drain", error)
+                            continue
+                        }
+                    }
                     stats.logIfDue()?.let(report)
                     if (referenceChain.needsKeyFrame && lastConfig != null && outputSurface != null) requestKeyFrameIfDue()
                 } catch (error: Exception) {
-                    onJobFailure(job?.javaClass?.simpleName ?: "drain", error, job == null || job is VideoJob.Frame)
+                    onJobFailure(job?.javaClass?.simpleName ?: "drain", error, job is VideoJob.Frame)
                 } catch (error: LinkageError) {
                     if (running) reportFailure("stage=${job?.javaClass?.simpleName ?: "drain"}", error)
                     throw error
@@ -1504,12 +1529,8 @@ private class VideoDecoder(
                 requestedLowLatency,
                 requestedMtkMode,
             )
-            // A MIME-only factory may silently choose software even on a hardware-capable unit.
             val candidates = if (hardwareOnly && hardwareHevcDecoders != null) {
-                attempts.flatMap { attempt ->
-                    if (attempt.codecName != null) listOf(attempt).filter { it.codecName in hardwareHevcDecoders }
-                    else hardwareHevcDecoders.map { attempt.copy(codecName = it) }
-                }
+                hardwareDecoderAttempts(attempts, hardwareHevcDecoders)
             } else attempts
             for (attempt in candidates) {
                 configured = tryConfigure(mime, csd, surface, attempt, atOnce, lease)

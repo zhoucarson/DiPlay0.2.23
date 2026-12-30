@@ -31,6 +31,8 @@ class VideoFirstFrameNotificationTest {
             val (event, current) = checkNotNull(events.poll(5, TimeUnit.SECONDS))
             assertEquals(MainVideoEvent.HevcFailure.CONFIGURATION, event)
             assertTrue(current())
+            sink.setMainVideoHandler { _, _ -> }
+            assertFalse("a replacement SETUP invalidates the previous worker", current())
             sink.onScreenStreamActive(110, false)
             assertFalse(current())
         } finally {

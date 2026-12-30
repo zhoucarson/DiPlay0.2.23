@@ -25,9 +25,12 @@ class HevcSupportTest {
         assertTrue(connection.output == null)
         connection.disconnected()
         assertTrue(connection.fallback)
+        assertFalse(connection.requestsHevc(HevcMode.AUTO, false, listOf(hardware)))
+        assertFalse(connection.requestsHevc(HevcMode.ON, true, listOf(software)))
         assertFalse(connection.beginFallback())
         connection.ended()
         assertFalse(connection.fallback)
+        assertTrue(connection.requestsHevc(HevcMode.AUTO, false, listOf(hardware)))
     }
 
     @Test fun onlyASoftwareDecoderFallsBackToH264() {

@@ -182,11 +182,6 @@ class CarPlayMediaEngine(
         val streamKey = StreamKey(session, type)
         Log.i(TAG, "airplay screen key connectionID=${unsignedPlistDecimal(stream["streamConnectionID"])}")
         val screen = ScreenStream(key, peer, session::logDebug)
-        if (type == STREAM_TYPE_MAIN_SCREEN) {
-            sink.setMainVideoHandler { event, current ->
-                onMainVideo(event) { streams[streamKey] === screen && current() }
-            }
-        }
         sink.setVideoDiagnosticHandler(type) {
             if (type == STREAM_TYPE_MAIN_SCREEN && streams[streamKey] === screen && it == "first frame rendered") {
                 session.videoFrameRendered()
@@ -222,6 +217,11 @@ class CarPlayMediaEngine(
             },
         )
         streams.put(streamKey, screen)?.close()
+        if (type == STREAM_TYPE_MAIN_SCREEN) {
+            sink.setMainVideoHandler { event, current ->
+                onMainVideo(event) { streams[streamKey] === screen && current() }
+            }
+        }
         sink.onScreenStreamActive(type, true)
         return port
     }

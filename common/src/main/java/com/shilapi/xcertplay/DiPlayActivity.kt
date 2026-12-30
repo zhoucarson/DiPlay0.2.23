@@ -2268,10 +2268,10 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             }
             card.addView(label("", 14, MUTED).also { bindHevcStatus(it, hevcDecoders) })
             val software = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
-                mode.useSoftware(AirPlayPersistence.loadHevcSoftwareDecoderEnabled(this))
-            val hevc = !CarPlayBackgroundSession.hevc.fallback && HevcSupport.usable(mode, software, hevcDecoders)
+                AirPlayPersistence.loadHevcSoftwareDecoderEnabled(this)
+            val hevc = CarPlayBackgroundSession.hevc.requestsHevc(mode, software, hevcDecoders)
             val selectedMime = if (hevc) MediaFormat.MIMETYPE_VIDEO_HEVC else MediaFormat.MIMETYPE_VIDEO_AVC
-            val mtkDecoder = if (hevc && software) null
+            val mtkDecoder = if (hevc && mode.useSoftware(software)) null
                 else selectedMtkDecoderName(selectedMime)
             if (mtkDecoder != null) {
                 toggle(card, getString(R.string.settings_mtk_decoder_tuning),
