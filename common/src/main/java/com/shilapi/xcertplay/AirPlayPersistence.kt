@@ -70,6 +70,7 @@ object AirPlayPersistence {
     private const val KEY_MANUFACTURER = "manufacturer"
     private const val KEY_MODEL = "model"
     private const val KEY_OEM_LABEL = "oem_label"
+    private const val KEY_OEM_LABEL_MIGRATED = "oem_label_migrated"
     private const val KEY_CAR_BRAND = "car_brand_badge"
     private const val KEY_APP_APPEARANCE = "app_appearance"
     private const val KEY_CARPLAY_NIGHT_MODE = "carplay_night_mode"
@@ -162,7 +163,7 @@ object AirPlayPersistence {
 
     const val DEFAULT_MANUFACTURER = "DiPlay"
     const val DEFAULT_MODEL = "DiPlay"
-    const val DEFAULT_OEM_LABEL = "BYD"
+    const val DEFAULT_OEM_LABEL = "GWM"
     const val DEFAULT_CAR_BRAND = "default"
     const val DEFAULT_MFI_I2C_PATH = "/dev/i2c-1"
 
@@ -724,20 +725,31 @@ object AirPlayPersistence {
             .apply()
     }
 
-    fun loadOemLabel(context: Context): String =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getString(KEY_OEM_LABEL, DEFAULT_OEM_LABEL)
+    fun loadOemLabel(context: Context): String {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val label = prefs.getString(KEY_OEM_LABEL, DEFAULT_OEM_LABEL)
             // iOS hides the car icon without a label.
             .orEmpty().ifBlank { DEFAULT_OEM_LABEL }
+        // Older builds persisted the default name along with unrelated settings.
+        if (label == "BYD" && !prefs.getBoolean(KEY_OEM_LABEL_MIGRATED, false)) {
+            val useDefault = loadCarBrand(context) == DEFAULT_CAR_BRAND &&
+                loadCustomAirPlayIconFile(context) == null
+            val migrated = if (useDefault) DEFAULT_OEM_LABEL else label
+            saveOemLabel(context, migrated)
+            return migrated
+        }
+        return label
+    }
 
     fun saveOemLabel(context: Context, oemLabel: String) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString(KEY_OEM_LABEL, oemLabel)
+            .putBoolean(KEY_OEM_LABEL_MIGRATED, true)
             .apply()
     }
 
     /**
-     * BYD-series badge preset shown in CarPlay: "default" uses the packaged BYD icon, any other value
+     * car brand badge preset shown in CarPlay: "default" uses the packaged GWM icon, any other value
      * maps to a matching res/raw icon. A custom gallery image (see [loadCustomAirPlayIconFile]) still
      * takes priority over this preset.
      */

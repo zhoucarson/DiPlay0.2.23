@@ -22,6 +22,18 @@ import org.robolectric.shadows.ShadowAlertDialog
 @Config(sdk = [28, 33], qualifiers = "en", manifest = Config.NONE)
 class CarBrandBadgePickerTest {
 
+    @Test fun defaultBadgeUsesGwmAndMigratesOnlyTheOldDefaultName() {
+        val activity = newHome()
+        assertEquals("GWM", AirPlayPersistence.loadOemLabel(activity))
+        assertEquals("Default (GWM)", activity.getString(CarBrandBadge.DEFAULT.labelRes))
+        activity.getSharedPreferences("xcertplay_airplay", android.content.Context.MODE_PRIVATE)
+            .edit().putString("oem_label", "BYD").apply()
+        assertEquals("GWM", AirPlayPersistence.loadOemLabel(activity))
+
+        AirPlayPersistence.saveOemLabel(activity, "BYD")
+        assertEquals("BYD", AirPlayPersistence.loadOemLabel(activity))
+    }
+
     @Test fun eachBadgeSendsItsPackagedIconToTheIphone() {
         val activity = Robolectric.buildActivity(CarPlayHostActivity::class.java).get()
         activity.setTheme(android.R.style.Theme_Material_NoActionBar)
@@ -35,7 +47,7 @@ class CarBrandBadgePickerTest {
                 defaultIconBytes(),
             )
         }
-        // Unknown stored keys fall back to the default BYD icon.
+        // Unknown stored keys fall back to the default icon.
         AirPlayPersistence.saveCarBrand(activity, "mystery")
         assertArrayEquals(
             activity.resources.openRawResource(CarBrandBadge.DEFAULT.iconRawRes).use { it.readBytes() },

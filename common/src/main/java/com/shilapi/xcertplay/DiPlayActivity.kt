@@ -6668,7 +6668,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         dialog.show()
     }
 
-    // The default badge keeps the literal "BYD" label rather than its settings description.
+    // The default badge keeps the default OEM label rather than its settings description.
     private fun badgeName(badge: CarBrandBadge): String =
         if (badge == CarBrandBadge.DEFAULT) AirPlayPersistence.DEFAULT_OEM_LABEL
         else getString(badge.labelRes)
