@@ -2,6 +2,11 @@
 
 Instructions for coding agents that work on DiPlay.
 
+## User-added files
+
+Preserve all files added by the user, including untracked and ignored files.
+Do not delete them unless the user explicitly requests their deletion.
+
 ## Checks
 
 Run the CI command from `.github/workflows/android.yml` before you report a change as done:
