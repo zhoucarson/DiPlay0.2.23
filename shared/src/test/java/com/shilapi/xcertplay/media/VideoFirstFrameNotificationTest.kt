@@ -4,6 +4,8 @@ import android.graphics.SurfaceTexture
 import android.media.MediaCrypto
 import android.media.MediaFormat
 import android.view.Surface
+import com.shilapi.xcertplay.airplay.MainVideoEvent
+import com.shilapi.xcertplay.airplay.VideoCodec
 import java.nio.ByteBuffer
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -18,6 +20,26 @@ import org.robolectric.shadows.ShadowMediaCodec
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], manifest = Config.NONE)
 class VideoFirstFrameNotificationTest {
+    @Test fun noEligibleHardwareReportsFailureOnlyForTheLiveMainScreen() {
+        val surface = Surface(SurfaceTexture(0))
+        val sink = AndroidMediaSink(surface = surface, hardwareHevcDecoders = emptyList())
+        val events = java.util.concurrent.LinkedBlockingQueue<Pair<MainVideoEvent, () -> Boolean>>()
+        try {
+            sink.setMainVideoHandler { event, current -> events.add(event to current) }
+            sink.onVideoCodec(110, VideoCodec.H265)
+            sink.onVideoConfig(110, byteArrayOf())
+            val (event, current) = checkNotNull(events.poll(5, TimeUnit.SECONDS))
+            assertEquals(MainVideoEvent.HevcFailure.CONFIGURATION, event)
+            assertTrue(current())
+            sink.onScreenStreamActive(110, false)
+            assertFalse(current())
+        } finally {
+            sink.close()
+            assertTrue(sink.awaitVideoReleased(5_000))
+            surface.release()
+        }
+    }
+
     @Test fun onlyTheCurrentDisplayDecoderCanReleaseItsWaitingCover() {
         val codec = object : ShadowMediaCodec.CodecConfig.Codec {
             override fun process(input: ByteBuffer, output: ByteBuffer) = Unit

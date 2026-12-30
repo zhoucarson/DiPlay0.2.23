@@ -2,6 +2,7 @@ package com.shilapi.xcertplay.backup
 
 import android.content.Context
 import com.shilapi.xcertplay.AirPlayPersistence
+import com.shilapi.xcertplay.HevcMode
 import com.shilapi.xcertplay.CarPlayPicture
 import com.shilapi.xcertplay.DiPlayPreferences
 import com.shilapi.xcertplay.transport.LockdownPairRecord
@@ -22,6 +23,18 @@ class SettingsBackupCodecTest {
     private val context: Context get() = RuntimeEnvironment.getApplication()
 
     private fun prefs(name: String) = context.getSharedPreferences(name, Context.MODE_PRIVATE)
+
+    @Test fun automaticBackupClearsAnExistingManualChoice() {
+        assertEquals(HevcMode.AUTO, AirPlayPersistence.loadHevcMode(context))
+        val document = SettingsBackupCodec.export(context, "test")
+        AirPlayPersistence.saveHevcEnabled(context, false)
+        SettingsBackupCodec.import(context, document)
+        assertEquals(HevcMode.AUTO, AirPlayPersistence.loadHevcMode(context))
+        for (mode in HevcMode.entries) {
+            AirPlayPersistence.saveHevcMode(context, mode)
+            assertEquals(mode, AirPlayPersistence.loadHevcMode(context))
+        }
+    }
 
     @Test
     fun navigationPromptAudioFocusTravelsWithTheAudioFocusSettings() {

@@ -1109,4 +1109,12 @@
     <string name="settings_cluster_song_worker_hint">透過 ADB 保持一個寫入程序常駐，不再每次更新都啟動新程序，並從車機自身的軟體讀取音樂來源 ID。音樂卡片不更新時可以試試；已經正常顯示就保持關閉。立即生效。</string>
     <string name="settings_ambient_short_beats">保留短拍</string>
     <string name="settings_ambient_short_beats_description">落在兩次燈光寫入之間的短拍也會顯示到燈上，燈光可能閃動得更頻繁。儲存後生效。</string>
+    <string name="settings_hevc_on">開啟</string>
+    <string name="settings_hevc_off">關閉</string>
+    <string name="settings_hevc_supported">支援 HEVC 硬體解碼</string>
+    <string name="settings_hevc_unavailable">未偵測到 HEVC 硬體解碼器</string>
+    <string name="settings_hevc_wait">等待視訊畫面</string>
+    <string name="settings_hevc_retry">HEVC 解碼失敗，正在使用 H.264 重新連線…</string>
+    <string name="settings_hevc_fallback">HEVC 解碼失敗，已切換至 H.264</string>
+    <string name="settings_hevc_next">變更將於下次連線時生效。</string>
 </resources>

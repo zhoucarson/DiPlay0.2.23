@@ -1065,4 +1065,12 @@
     <string name="settings_cluster_song_worker_hint">Тримає один процес запису через ADB замість запуску нового під час кожного оновлення і бере ID джерела музики з власного ПЗ автомобіля. Спробуйте, якщо музична картка не оновлюється; залиште вимкненим, якщо вона вже працює. Застосовується одразу.</string>
     <string name="settings_ambient_short_beats">Зберігати короткі удари</string>
     <string name="settings_ambient_short_beats_description">Короткий удар між двома оновленнями підсвічування все одно до нього доходить. Підсвічування може пульсувати частіше. Зміни застосовуються після збереження.</string>
+    <string name="settings_hevc_on">Увімк.</string>
+    <string name="settings_hevc_off">Вимк.</string>
+    <string name="settings_hevc_supported">Доступне апаратне декодування HEVC</string>
+    <string name="settings_hevc_unavailable">Апаратний декодер HEVC не виявлено</string>
+    <string name="settings_hevc_wait">Очікування відео</string>
+    <string name="settings_hevc_retry">Помилка HEVC. Повторне підключення з H.264…</string>
+    <string name="settings_hevc_fallback">Помилка HEVC. Виконано перехід на H.264.</string>
+    <string name="settings_hevc_next">Зміни діятимуть із наступного підключення.</string>
 </resources>

@@ -36,7 +36,7 @@ class ClusterMapScaleCapabilityTest {
         val app = RuntimeEnvironment.getApplication()
         app.getSharedPreferences("xcertplay_airplay", Context.MODE_PRIVATE).edit().clear().commit()
         activity = Robolectric.buildActivity(CarPlayHostActivity::class.java).get()
-        activity.javaClass.getDeclaredField("hevcEnabled").apply { isAccessible = true }.set(activity, false)
+        activity.javaClass.getDeclaredField("hevcMode").apply { isAccessible = true }.set(activity, HevcMode.OFF)
         ShadowMediaCodecList.reset()
         displayId = ShadowDisplayManager.addDisplay("w1920dp-h720dp-mdpi", 5)
         val display = app.getSystemService(DisplayManager::class.java).getDisplay(displayId)

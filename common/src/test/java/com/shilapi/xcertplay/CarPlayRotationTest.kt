@@ -69,6 +69,13 @@ class CarPlayRotationTest {
         assertNull(CarPlayRotation.squareSide(1920, CarPlayRotation.Picture.SMOOTHER, hevc = false))
     }
 
+    @Test fun automaticHevcUsesTheFirstHardwareDecoderWhenSoftwareIsListedFirst() {
+        decoder("c2.android.hevc.decoder", 2560, 2560, hardware = false, mime = HEVC)
+        decoder("c2.test.hevc.hardware", 1920, 1920, mime = HEVC)
+        assertEquals(1920, CarPlayRotation.squareSide(1920, CarPlayRotation.Picture.SMOOTHER,
+            hevc = true, configures = DECLINES))
+    }
+
     @Test fun explicitSoftwareHevcPreferenceChecksTheSoftwareDecoderActuallySelected() {
         decoder("c2.test.hevc.hardware", 1920, 1080, mime = HEVC)
         decoder("c2.android.hevc.decoder", 2560, 2560, hardware = false, mime = HEVC)

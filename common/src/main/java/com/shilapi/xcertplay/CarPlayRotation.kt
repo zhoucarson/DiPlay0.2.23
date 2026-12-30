@@ -54,11 +54,8 @@ object CarPlayRotation {
         // software codec must not approve a canvas the default hardware decoder cannot configure.
         val software = if (hevc && preferSoftwareHevcDecoder && Build.VERSION.SDK_INT >= 29)
             decoders.firstOrNull { it.isSoftwareOnly } else null
-        val decoder = software ?: decoders.firstOrNull()
-        val hardware = decoder?.let {
-            if (Build.VERSION.SDK_INT >= 29) it.isHardwareAccelerated
-            else !it.name.startsWith("OMX.google.") && !it.name.startsWith("c2.android.")
-        } == true
+        val decoder = software ?: if (hevc) decoders.firstOrNull(HevcSupport::isHardware) else decoders.firstOrNull()
+        val hardware = decoder?.let(HevcSupport::isHardware) == true
         val video = if (decoder != null && (hardware || software != null))
             runCatching { decoder.getCapabilitiesForType(mime).videoCapabilities }.getOrNull() else null
         val alignedLimit = limit and 1.inv()

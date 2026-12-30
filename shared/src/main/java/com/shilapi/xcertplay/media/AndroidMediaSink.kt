@@ -21,6 +21,7 @@ import com.shilapi.xcertplay.airplay.AudioStreamId
 import com.shilapi.xcertplay.airplay.MediaSink
 import com.shilapi.xcertplay.telecom.PhoneAudioRoute
 import com.shilapi.xcertplay.airplay.MicrophoneConfig
+import com.shilapi.xcertplay.airplay.MainVideoEvent
 import com.shilapi.xcertplay.airplay.VideoCodec
 import com.shilapi.xcertplay.airplay.toHexString
 import com.shilapi.xcertplay.compat.AudioFocusRequestCompat
@@ -228,6 +229,7 @@ class AndroidMediaSink(
     private val videoWidth: Int = 1280,
     private val videoHeight: Int = 720,
     private val preferSoftwareHevcDecoder: Boolean = false,
+    private val hardwareHevcDecoders: List<String>? = null,
     private val advancedAudioChannelMapping: Boolean = false,
     private val audioFocusEnabled: Boolean = false,
     private val audioFocusAutoYield: Boolean = true,
@@ -359,6 +361,12 @@ class AndroidMediaSink(
     private var earpieceFallbackTried = false // guarded by audioModeLock
     private val pendingVideoCodec = ConcurrentHashMap<Int, VideoCodec>()
     private val videoRecoveryHandlers = ConcurrentHashMap<Int, () -> Unit>()
+    @Volatile private var mainVideoHandler: ((MainVideoEvent, () -> Boolean) -> Unit)? = null
+
+    override fun setMainVideoHandler(handler: (MainVideoEvent, () -> Boolean) -> Unit) {
+        mainVideoHandler = handler
+    }
+
     private val videoDiagnosticHandlers = ConcurrentHashMap<Int, (String) -> Unit>()
     private val recoveryPending = AtomicBoolean(false)
     // Extra decoders draw the same stream on other surfaces, such as the centre card.
@@ -611,6 +619,7 @@ class AndroidMediaSink(
             if (videoClosed) return
             if (!active) {
                 videoRecoveryHandlers.remove(type)
+                if (type == MAIN_SCREEN_TYPE) mainVideoHandler = null
                 videoDiagnosticHandlers.remove(type)
                 videoDecoders[type]?.let { retire(type, it) }
                 synchronized(mirrorLock) {
@@ -850,6 +859,7 @@ class AndroidMediaSink(
             screenStreamActiveChanged = null
         }
         videoRecoveryHandlers.clear()
+        mainVideoHandler = null
         videoDiagnosticHandlers.clear()
         recoveryExecutor.shutdownNow()
         // Audio workers close asynchronously; none may reacquire focus after their sink closes.
@@ -901,6 +911,17 @@ class AndroidMediaSink(
         requestKeyFrame = { requestVideoRecovery(type) },
         report = { videoDiagnosticHandlers[type]?.invoke(it) },
         statsLabel = statsLabel,
+        hardwareHevcDecoders = hardwareHevcDecoders,
+        mainVideo = if (type != MAIN_SCREEN_TYPE || statsLabel != null) null else { worker, target, event ->
+            val token = worker.frameToken
+            mainVideoHandler?.invoke(event) {
+                synchronized(videoOwnershipLock) {
+                    !videoClosed && videoDecoders[type] === worker &&
+                        (event !is MainVideoEvent.Rendered || worker.frameToken === token) &&
+                        (surfaces[type] ?: defaultSurface) === target && target.isValid
+                }
+            }
+        },
         onExit = ::onVideoDecoderExit,
         // 只允许当前显示解码器发出首帧通知，排除镜像。
         onFirstFrame = { worker, token ->
@@ -1115,6 +1136,8 @@ private class VideoDecoder(
     private val width: Int,
     private val height: Int,
     private val preferSoftwareHevcDecoder: Boolean,
+    private val hardwareHevcDecoders: List<String>?,
+    private val mainVideo: ((VideoDecoder, Surface, MainVideoEvent) -> Unit)?,
     private val requestKeyFrame: () -> Unit,
     private val report: (String) -> Unit,
     statsLabel: String? = null,
@@ -1168,6 +1191,9 @@ private class VideoDecoder(
         private set
     private var outputSurface: Surface? = surface
     private var parking: ParkingOutput? = null
+    private val hevcRecovery = HevcRecovery()
+    private var activeCodec = VideoCodec.H264
+    private var decoderName = ""
     private var lastConfig: VideoJob.Config? = null
     @Volatile private var renderedFrameLogged = false
     // The operating rate still asked for, dropped for this stream once a decoder refuses it; and the rate
@@ -1314,7 +1340,7 @@ private class VideoDecoder(
                     stats.logIfDue()?.let(report)
                     if (referenceChain.needsKeyFrame && lastConfig != null && outputSurface != null) requestKeyFrameIfDue()
                 } catch (error: Exception) {
-                    onJobFailure(job?.javaClass?.simpleName ?: "drain", error)
+                    onJobFailure(job?.javaClass?.simpleName ?: "drain", error, job == null || job is VideoJob.Frame)
                 } catch (error: LinkageError) {
                     if (running) reportFailure("stage=${job?.javaClass?.simpleName ?: "drain"}", error)
                     throw error
@@ -1337,7 +1363,13 @@ private class VideoDecoder(
         }
     }
 
-    private fun onJobFailure(stage: String, error: Exception) {
+    private fun onJobFailure(stage: String, error: Exception, decoding: Boolean = true) {
+        val target = outputSurface
+        if (running && decoding && decoder != null &&
+            activeCodec == VideoCodec.H265 && mainVideo != null && target != null &&
+            target !== parking?.surface && target.isValid && hevcRecovery.failed(frameToken)) {
+            mainVideo.invoke(this, target, MainVideoEvent.HevcFailure.RUNTIME)
+        }
         if (running) Log.e(TAG, "video decoder job failed: $stage", error)
         if (running) reportFailure("stage=$stage", error)
         // MTK vendor failures may surface as CodecException or the broader IllegalStateException.
@@ -1395,7 +1427,9 @@ private class VideoDecoder(
         }
     }
 
-    private fun configureDecoder(config: VideoJob.Config) {
+    private fun configureDecoder(config: VideoJob.Config) = configureDecoder(config, changingSurface = false)
+
+    private fun configureDecoder(config: VideoJob.Config, changingSurface: Boolean) {
         // With the guard, a reconfiguration waits for admission before it releases the current codec.
         if (lifecycleGuardEnabled && (!running || System.nanoTime() < nextLifecycleAttemptNs)) {
             // A configuration that arrives during the pause replaces the deferred one: the retry uses the newest.
@@ -1463,12 +1497,21 @@ private class VideoDecoder(
                 MtkDecoderTuning.legacyAcodecDecoderName(mime) != null) maximumMtkMode else MtkDecoderMode.NONE
             var configured: ConfiguredVideoDecoder? = null
             var used: DecoderAttempt? = null
-            for (attempt in videoDecoderAttempts(
+            val hardwareOnly = codec == VideoCodec.H265 && !(preferSoftwareHevcDecoder && Build.VERSION.SDK_INT >= 29)
+            val attempts = videoDecoderAttempts(
                 requestedRate,
-                softwareDecoderName(mime),
+                if (hardwareOnly) null else softwareDecoderName(mime),
                 requestedLowLatency,
                 requestedMtkMode,
-            )) {
+            )
+            // A MIME-only factory may silently choose software even on a hardware-capable unit.
+            val candidates = if (hardwareOnly && hardwareHevcDecoders != null) {
+                attempts.flatMap { attempt ->
+                    if (attempt.codecName != null) listOf(attempt).filter { it.codecName in hardwareHevcDecoders }
+                    else hardwareHevcDecoders.map { attempt.copy(codecName = it) }
+                }
+            } else attempts
+            for (attempt in candidates) {
                 configured = tryConfigure(mime, csd, surface, attempt, atOnce, lease)
                 if (configured != null) { used = attempt; break }
             }
@@ -1480,6 +1523,10 @@ private class VideoDecoder(
                 lifecycleConfigPending = true
                 return
             }
+            if (configured == null && running && !changingSurface && codec == VideoCodec.H265 && mainVideo != null &&
+                surface !== parking?.surface && surface.isValid) {
+                mainVideo.invoke(this, surface, MainVideoEvent.HevcFailure.CONFIGURATION)
+            }
             if (nextOperatingRate(requestedRate, used) != requestedRate) dropOperatingRate("refused at configure")
             if (nextLowLatencyDecoder(requestedLowLatency, used) != requestedLowLatency) {
                 report("low-latency decoder $requestedLowLatency dropped: refused at configure")
@@ -1488,6 +1535,8 @@ private class VideoDecoder(
             renderedFrameLogged = false
             submittedFrameLogged = false
             synchronized(outputLock) {
+                activeCodec = codec
+                decoderName = configured?.codecName.orEmpty()
                 decoder = configured?.codec
                 outputLock.notifyAll()
             }
@@ -1737,6 +1786,7 @@ private class VideoDecoder(
 
     private fun changeSurface(surface: Surface?): Unit = synchronized(outputLock) {
         if (outputSurface === surface) return
+        hevcRecovery.rendered()
         outputSurface = surface
         if (surface == null) {
             releaseDecoder()
@@ -1757,7 +1807,7 @@ private class VideoDecoder(
         releaseDecoder()
         queue.discardCurrentChain()
         referenceChain.reset()
-        lastConfig?.let(::configureDecoder)
+        lastConfig?.let { configureDecoder(it, changingSurface = true) }
     }
 
     private fun feed(nalus: ByteArray, receivedNs: Long, presentNs: Long = 0L) {
@@ -1904,6 +1954,10 @@ private class VideoDecoder(
                 if (shown && !renderedFrameLogged) {
                     renderedFrameLogged = true
                     // 将首帧与其输出版本一起交给等待页。
+                    hevcRecovery.rendered()
+                    outputSurface?.let { target ->
+                        mainVideo?.invoke(this, target, MainVideoEvent.Rendered(activeCodec, decoderName))
+                    }
                     onFirstFrame(this, frameToken)
                     report("first frame rendered")
                     Log.i(TAG, "video decoder rendered first frame bytes=${info.size}")

@@ -216,6 +216,21 @@ object AirPlayPersistence {
             .apply()
     }
 
+    internal fun loadHevcMode(context: Context): HevcMode {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        return when {
+            !prefs.contains(KEY_HEVC_ENABLED) -> HevcMode.AUTO
+            loadHevcEnabled(context) -> HevcMode.ON
+            else -> HevcMode.OFF
+        }
+    }
+
+    internal fun saveHevcMode(context: Context, mode: HevcMode) {
+        if (mode == HevcMode.AUTO) {
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(KEY_HEVC_ENABLED).apply()
+        } else saveHevcEnabled(context, mode == HevcMode.ON)
+    }
+
     fun loadHevcEnabled(context: Context): Boolean =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getBoolean(KEY_HEVC_ENABLED, false)

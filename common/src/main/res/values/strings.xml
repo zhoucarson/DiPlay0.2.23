@@ -1152,4 +1152,12 @@
     <string name="settings_cluster_song_worker_hint">Keeps one writer running over ADB instead of starting one for each update, and takes the music source ID from the car’s own software. Try it if the music card does not update; leave it off if it already works. Applies at once.</string>
     <string name="settings_ambient_short_beats">Keep short beats</string>
     <string name="settings_ambient_short_beats_description">A beat that falls between two lamp updates still reaches the lamps. The lamps may pulse more often. Changes apply after saving.</string>
+    <string name="settings_hevc_on">On</string>
+    <string name="settings_hevc_off">Off</string>
+    <string name="settings_hevc_supported">HEVC hardware decoding available</string>
+    <string name="settings_hevc_unavailable">No HEVC hardware decoder detected</string>
+    <string name="settings_hevc_wait">Waiting for video</string>
+    <string name="settings_hevc_retry">HEVC failed. Reconnecting with H.264…</string>
+    <string name="settings_hevc_fallback">HEVC failed. Switched to H.264.</string>
+    <string name="settings_hevc_next">Changes apply at the next connection.</string>
 </resources>

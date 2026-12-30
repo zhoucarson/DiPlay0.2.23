@@ -1149,4 +1149,12 @@
     <string name="settings_cluster_song_worker_hint">Mantém um único gravador rodando pelo ADB em vez de iniciar um a cada atualização, e pega o ID da fonte de música do próprio software do carro. Experimente se o cartão de música não atualizar; deixe desligado se ele já funciona. Vale na hora.</string>
     <string name="settings_ambient_short_beats">Manter batidas curtas</string>
     <string name="settings_ambient_short_beats_description">Uma batida que cai entre duas atualizações das lâmpadas também chega a elas. As lâmpadas podem pulsar com mais frequência. As mudanças valem após salvar.</string>
+    <string name="settings_hevc_on">Ativado</string>
+    <string name="settings_hevc_off">Desativado</string>
+    <string name="settings_hevc_supported">Decodificação HEVC por hardware disponível</string>
+    <string name="settings_hevc_unavailable">Nenhum decodificador HEVC por hardware detectado</string>
+    <string name="settings_hevc_wait">Aguardando vídeo</string>
+    <string name="settings_hevc_retry">Falha no HEVC. Reconectando com H.264…</string>
+    <string name="settings_hevc_fallback">Falha no HEVC. Alterado para H.264.</string>
+    <string name="settings_hevc_next">As alterações serão aplicadas na próxima conexão.</string>
 </resources>

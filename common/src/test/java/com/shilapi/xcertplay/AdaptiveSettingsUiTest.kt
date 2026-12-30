@@ -37,6 +37,8 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 import org.junit.After
 import org.junit.Assert.assertEquals
+import com.shilapi.xcertplay.airplay.MainVideoEvent
+import com.shilapi.xcertplay.airplay.VideoCodec
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
@@ -337,7 +339,27 @@ class AdaptiveSettingsUiTest {
         ReflectionHelpers.callInstanceMethod<Unit>(screen, "openSearchResult",
             ReflectionHelpers.ClassParameter(hevc.javaClass, hevc))
 
-        assertTrue(texts(screen).any { it.text == screen.getString(R.string.efficient_video) })
+        val row = texts(screen).single {
+            it.text.toString() == "${screen.getString(R.string.efficient_video)} · ${screen.getString(R.string.auto)}"
+        }
+        val connection = CarPlayBackgroundSession.hevc
+        try {
+            connection.beginFallback()
+            assertTrue(texts(screen).any { it.text.contains(screen.getString(R.string.settings_hevc_retry)) })
+            connection.rendered(MainVideoEvent.Rendered(
+                VideoCodec.H264, "avc.test"))
+            assertTrue(texts(screen).any {
+                it.text.contains("H.264 · avc.test") && it.text.contains(screen.getString(R.string.settings_hevc_fallback))
+            })
+        } finally {
+            connection.ended()
+        }
+        row.performClick()
+        val dialog = ShadowAlertDialog.getLatestAlertDialog()
+        dialog.listView.performItemClick(null, 2, 2L)
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(HevcMode.OFF, AirPlayPersistence.loadHevcMode(screen))
     }
 
     @Test fun searchOpensTheCategoryThatOwnsTheSetting() {
@@ -919,7 +941,10 @@ class AdaptiveSettingsUiTest {
         assertFalse(advanced.any { it.startsWith(text(R.string.settings_call_attenuation)) })
         assertTrue(audio.any { it.startsWith(text(R.string.settings_music_buffer_wireless)) })
         assertTrue(audio.any { it.startsWith(text(R.string.settings_music_buffer_wired)) })
-        listOf(R.string.main_buffered_audio, R.string.settings_car_bluetooth_audio, R.string.settings_car_bluetooth_music_focus, R.string.efficient_video, R.string.smooth_video, R.string.settings_direct_video_output, R.string.settings_weak_device_mode, R.string.settings_low_latency_decoder, R.string.call_echo_cancellation, R.string.call_voice_filter, R.string.settings_disable_media_key_audio_focus, R.string.contrib_audio_home_toggle_audio_focus).forEach {
+        assertTrue(advanced.any { it.startsWith(text(R.string.efficient_video)) })
+        assertFalse(audio.any { it.startsWith(text(R.string.efficient_video)) })
+        assertFalse(display.any { it.startsWith(text(R.string.efficient_video)) })
+        listOf(R.string.main_buffered_audio, R.string.settings_car_bluetooth_audio, R.string.settings_car_bluetooth_music_focus, R.string.smooth_video, R.string.settings_direct_video_output, R.string.settings_weak_device_mode, R.string.settings_low_latency_decoder, R.string.call_echo_cancellation, R.string.call_voice_filter, R.string.settings_disable_media_key_audio_focus, R.string.contrib_audio_home_toggle_audio_focus).forEach {
             assertTrue(text(it), text(it) in advanced)
             assertFalse(text(it), text(it) in audio)
         }
@@ -947,7 +972,7 @@ class AdaptiveSettingsUiTest {
         assertFalse(audio.any { it.startsWith(text(R.string.settings_app_appearance)) })
         assertFalse(vehicle.any { it.startsWith(text(R.string.settings_app_appearance)) })
         assertFalse(advanced.any { it.startsWith(text(R.string.settings_app_appearance)) })
-        listOf(R.string.main_buffered_audio, R.string.efficient_video, R.string.smooth_video, R.string.settings_direct_video_output, R.string.settings_weak_device_mode, R.string.settings_low_latency_decoder, R.string.call_echo_cancellation, R.string.call_voice_filter, R.string.settings_disable_media_key_audio_focus, R.string.right_hand_drive, R.string.car_button_in_carplay,
+        listOf(R.string.main_buffered_audio, R.string.smooth_video, R.string.settings_direct_video_output, R.string.settings_weak_device_mode, R.string.settings_low_latency_decoder, R.string.call_echo_cancellation, R.string.call_voice_filter, R.string.settings_disable_media_key_audio_focus, R.string.right_hand_drive, R.string.car_button_in_carplay,
             R.string.side_panel, R.string.split_screen_areas, R.string.carplay_rotation,
             R.string.settings_declare_automatic_appearance).forEach {
             assertFalse(text(it), text(it) in display)

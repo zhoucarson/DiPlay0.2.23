@@ -1137,4 +1137,12 @@
     <string name="settings_cluster_song_worker_hint">Her güncellemede yeni bir yazıcı başlatmak yerine ADB üzerinden tek bir yazıcıyı çalışır tutar ve müzik kaynağı kimliğini aracın kendi yazılımından alır. Müzik kartı güncellenmiyorsa deneyin; zaten çalışıyorsa kapalı bırakın. Hemen uygulanır.</string>
     <string name="settings_ambient_short_beats">Kısa vuruşları koru</string>
     <string name="settings_ambient_short_beats_description">İki lamba güncellemesi arasına düşen bir vuruş da lambalara ulaşır. Lambalar daha sık yanıp sönebilir. Değişiklikler kaydedildikten sonra geçerli olur.</string>
+    <string name="settings_hevc_on">Açık</string>
+    <string name="settings_hevc_off">Kapalı</string>
+    <string name="settings_hevc_supported">HEVC donanım desteği var</string>
+    <string name="settings_hevc_unavailable">HEVC donanım kod çözücüsü bulunamadı</string>
+    <string name="settings_hevc_wait">Video bekleniyor</string>
+    <string name="settings_hevc_retry">HEVC başarısız. H.264 ile yeniden bağlanılıyor…</string>
+    <string name="settings_hevc_fallback">HEVC başarısız. H.264 biçimine geçildi.</string>
+    <string name="settings_hevc_next">Değişiklikler sonraki bağlantıda uygulanır.</string>
 </resources>

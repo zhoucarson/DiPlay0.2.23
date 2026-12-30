@@ -10,7 +10,7 @@ This public preview is an independent receiver, not an Apple-certified CarPlay a
 | Other cars | Mixed community reports across DiLink generations; not a certified model support list |
 | 0.2.14 evidence | Automated source/build validation and attributed contributor tests; no new complete-release vehicle test or universal model support is claimed. Earlier DiLink5.1 HUD/hotspot results remain historical evidence. |
 | Wi-Fi | Auto uses eligible saved/aligned channels; beside a 5 GHz station, explicit 2.4 GHz precedes other 5 GHz/unpinned default fallbacks. Manual channels stay explicit; no band/performance guarantee. |
-| Video | Default H.264 / 30 fps; 60 fps and HEVC increase device-specific demands |
+| Video | Auto / 30 fps. Auto requests HEVC with hardware support and otherwise H.264. A decoder failure can reconnect once using H.264. Existing manual choices are preserved. |
 
 ## BYD HUD and car hotspot
 

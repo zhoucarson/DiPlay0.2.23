@@ -81,18 +81,34 @@ class IphoneVideoSettingsScreenshotsTest {
                     for (line in 0 until layout.lineCount) assertEquals(0, layout.getEllipsisCount(line))
                     assertTrue(label.text.toString(), label.height >= layout.height + label.compoundPaddingTop + label.compoundPaddingBottom)
                 }
-                val bitmap = Bitmap.createBitmap(card.width, row.bottom - latencyRow.top, Bitmap.Config.ARGB_8888)
-                try {
-                    val canvas = Canvas(bitmap)
-                    canvas.drawColor(DiPlayPalette.DARK.surface)
-                    canvas.translate(0f, -latencyRow.top.toFloat())
-                    card.draw(canvas)
-                    val folder = File("build/reports/iphone-video-ui").apply { mkdirs() }
-                    FileOutputStream(File(folder, "$name.png")).use {
-                        assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it))
+                val hevc = descendants(card).filterIsInstance<TextView>().single {
+                    it.text.startsWith(activity.getString(R.string.efficient_video))
+                }
+                val status = descendants(card).filterIsInstance<TextView>().single {
+                    it.text.endsWith(activity.getString(R.string.settings_hevc_next))
+                }
+                for (view in listOf(hevc, status)) {
+                    val layout = checkNotNull(view.layout)
+                    assertEquals(view.text.length, layout.getLineEnd(layout.lineCount - 1))
+                    assertTrue(view.height >= layout.height + view.compoundPaddingTop + view.compoundPaddingBottom)
+                }
+                for ((fileName, top, bottom) in listOf(
+                    Triple(name, latencyRow.top, row.bottom),
+                    Triple("hevc-$name", hevc.top, status.bottom),
+                )) {
+                    val bitmap = Bitmap.createBitmap(card.width, bottom - top, Bitmap.Config.ARGB_8888)
+                    try {
+                        val canvas = Canvas(bitmap)
+                        canvas.drawColor(DiPlayPalette.DARK.surface)
+                        canvas.translate(0f, -top.toFloat())
+                        card.draw(canvas)
+                        val folder = File("build/reports/iphone-video-ui").apply { mkdirs() }
+                        FileOutputStream(File(folder, "$fileName.png")).use {
+                            assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it))
+                        }
+                    } finally {
+                        bitmap.recycle()
                     }
-                } finally {
-                    bitmap.recycle()
                 }
             }
         } finally {

@@ -1298,6 +1298,17 @@ class CarPlayHostSettingsTest {
         assertEquals(0, field("restartGeneration"))
     }
 
+    @Test fun hevcSelectionIsStagedUntilSaved() {
+        invoke("openSettingsMenu")
+        val modes = views(menu()).filterIsInstance<RadioButton>().filter { it.tag is HevcMode }.toList()
+        assertEquals(HevcMode.entries, modes.map { it.tag })
+        assertTrue(modes.first().isChecked)
+        modes.last().performClick()
+        assertEquals(HevcMode.AUTO, AirPlayPersistence.loadHevcMode(activity))
+        invoke("saveSettingsAndReconnect")
+        assertEquals(HevcMode.OFF, AirPlayPersistence.loadHevcMode(activity))
+    }
+
     @Test fun authenticationChoicesOnlyExposeLocalAndCh341() {
         invoke("openSettingsMenu")
         val options = views(menu()).filterIsInstance<RadioButton>().filter { it.tag is MfiTarget }.toList()

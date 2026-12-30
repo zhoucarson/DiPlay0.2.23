@@ -182,6 +182,7 @@ internal object SettingsInformationArchitecture {
 
 /** DiAuto's visual language, with a connection flow for an independent CarPlay receiver. */
 class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
+    private val hevcDecoders by lazy { HevcSupport.decoders() }
     private val handler = Handler(Looper.getMainLooper())
     private var appNight = true
     override val currentAppNight: Boolean get() = appNight
@@ -2258,14 +2259,19 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                     AirPlayPersistence.saveHideBydCallPopup(this, it)
                 }
             }
-            toggle(card, getString(R.string.efficient_video), getString(R.string.use_hevc_leave_off_for_the_widest_head_unit_compatibility), AirPlayPersistence.loadHevcEnabled(this)) {
-                AirPlayPersistence.saveHevcEnabled(this, it)
+            val mode = AirPlayPersistence.loadHevcMode(this)
+            choice(card, getString(R.string.efficient_video), hevcOptions(this).map { it.second },
+                mode.ordinal, reconnects = false) {
+                AirPlayPersistence.saveHevcMode(this, HevcMode.entries[it])
                 markReconnectNeeded()
                 render()
             }
-            val hevc = AirPlayPersistence.loadHevcEnabled(this)
+            card.addView(label("", 14, MUTED).also { bindHevcStatus(it, hevcDecoders) })
+            val software = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+                mode.useSoftware(AirPlayPersistence.loadHevcSoftwareDecoderEnabled(this))
+            val hevc = !CarPlayBackgroundSession.hevc.fallback && HevcSupport.usable(mode, software, hevcDecoders)
             val selectedMime = if (hevc) MediaFormat.MIMETYPE_VIDEO_HEVC else MediaFormat.MIMETYPE_VIDEO_AVC
-            val mtkDecoder = if (hevc && AirPlayPersistence.loadHevcSoftwareDecoderEnabled(this)) null
+            val mtkDecoder = if (hevc && software) null
                 else selectedMtkDecoderName(selectedMime)
             if (mtkDecoder != null) {
                 toggle(card, getString(R.string.settings_mtk_decoder_tuning),
@@ -7252,7 +7258,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         }
         appendLine("Authentication: local experimental beta identity; no remote fallback")
         appendLine("CarPlay setup: ${if (setupError == null) "ready" else "authentication unavailable"}")
-        appendLine("Saved video preference (may differ from active session): ${if (AirPlayPersistence.loadHevcEnabled(appContext)) "HEVC" else "H.264"}; ${AirPlayPersistence.loadFps(appContext)} fps")
+        appendLine("Saved video preference (may differ from active session): ${AirPlayPersistence.loadHevcMode(appContext)}; ${AirPlayPersistence.loadFps(appContext)} fps")
         appendLine("Media-key audio focus: ${if (AirPlayPersistence.loadDisableMediaKeyAudioFocus(appContext)) "disabled" else "enabled"}")
         appendLine("Wheel long-press seek: ${if (AirPlayPersistence.loadWheelLongPressSeek(appContext)) "on" else "off"}; " +
             "long-press keys ${CarPlayMediaButton.longPressSeekKeys.describe()}")

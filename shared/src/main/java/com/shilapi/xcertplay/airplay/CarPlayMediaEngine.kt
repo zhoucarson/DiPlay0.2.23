@@ -18,6 +18,11 @@ import java.util.concurrent.atomic.AtomicReference
 /** Identity of one CarPlay audio stream: the stream type plus its CarPlay audio type. */
 data class AudioStreamId(val type: Int, val audioType: String)
 
+sealed interface MainVideoEvent {
+    data class Rendered(val codec: VideoCodec, val decoder: String) : MainVideoEvent
+    enum class HevcFailure : MainVideoEvent { CONFIGURATION, RUNTIME }
+}
+
 /** Rendering seam for the decrypted CarPlay media streams. */
 interface MediaSink {
     fun onVideoCodec(type: Int, codec: VideoCodec) {}
@@ -26,6 +31,7 @@ interface MediaSink {
     /** A frame with the iPhone's frame time and its arrival time (System.nanoTime); see [ScreenStream.Listener]. */
     fun onVideoFrame(type: Int, naluBytes: ByteArray, senderNanos: Long, arrivalNanos: Long) =
         onVideoFrame(type, naluBytes)
+    fun setMainVideoHandler(handler: (MainVideoEvent, () -> Boolean) -> Unit) {}
     fun setVideoRecoveryHandler(type: Int, handler: () -> Unit) {}
     fun setVideoDiagnosticHandler(type: Int, handler: (String) -> Unit) {}
     fun onScreenStreamActive(type: Int, active: Boolean) {}
@@ -78,6 +84,7 @@ class CarPlayMediaEngine(
     private val sink: MediaSink,
     private val microphoneEnabled: Boolean = false,
     private val audioCaptureDirectory: File? = null,
+    private val onMainVideo: (MainVideoEvent, () -> Boolean) -> Unit = { _, _ -> },
 ) : AirPlayMediaHandler {
     internal data class StreamKey(
         val session: AirPlaySession,
@@ -175,6 +182,11 @@ class CarPlayMediaEngine(
         val streamKey = StreamKey(session, type)
         Log.i(TAG, "airplay screen key connectionID=${unsignedPlistDecimal(stream["streamConnectionID"])}")
         val screen = ScreenStream(key, peer, session::logDebug)
+        if (type == STREAM_TYPE_MAIN_SCREEN) {
+            sink.setMainVideoHandler { event, current ->
+                onMainVideo(event) { streams[streamKey] === screen && current() }
+            }
+        }
         sink.setVideoDiagnosticHandler(type) {
             if (type == STREAM_TYPE_MAIN_SCREEN && streams[streamKey] === screen && it == "first frame rendered") {
                 session.videoFrameRendered()

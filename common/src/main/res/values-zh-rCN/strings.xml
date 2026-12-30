@@ -1109,4 +1109,12 @@
     <string name="settings_cluster_song_worker_hint">通过 ADB 保持一个写入进程常驻，不再每次更新都启动新进程，并从车机自身的软件读取音乐来源 ID。音乐卡片不更新时可以试试；已经正常显示就保持关闭。立即生效。</string>
     <string name="settings_ambient_short_beats">保留短拍</string>
     <string name="settings_ambient_short_beats_description">落在两次灯光写入之间的短拍也会显示到灯上，灯光可能闪动得更频繁。保存后生效。</string>
+    <string name="settings_hevc_on">开启</string>
+    <string name="settings_hevc_off">关闭</string>
+    <string name="settings_hevc_supported">支持 HEVC 硬件解码</string>
+    <string name="settings_hevc_unavailable">未检测到 HEVC 硬件解码器</string>
+    <string name="settings_hevc_wait">等待视频画面</string>
+    <string name="settings_hevc_retry">HEVC 解码失败，正在使用 H.264 重连…</string>
+    <string name="settings_hevc_fallback">HEVC 解码失败，已回退至 H.264</string>
+    <string name="settings_hevc_next">更改将在下次连接时生效。</string>
 </resources>

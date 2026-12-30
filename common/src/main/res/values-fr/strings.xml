@@ -1146,4 +1146,12 @@
     <string name="settings_cluster_song_worker_hint">Garde un seul processus d’écriture actif via ADB au lieu d’en lancer un à chaque mise à jour, et prend l’identifiant de la source musicale dans le logiciel de la voiture. Essayez-le si la fiche musique ne se met pas à jour ; laissez-le désactivé si elle fonctionne déjà. S’applique immédiatement.</string>
     <string name="settings_ambient_short_beats">Garder les battements courts</string>
     <string name="settings_ambient_short_beats_description">Un battement qui tombe entre deux mises à jour des lampes leur parvient quand même. Les lampes peuvent pulser plus souvent. Les changements s’appliquent après l’enregistrement.</string>
+    <string name="settings_hevc_on">Activé</string>
+    <string name="settings_hevc_off">Désactivé</string>
+    <string name="settings_hevc_supported">Décodage matériel HEVC disponible</string>
+    <string name="settings_hevc_unavailable">Aucun décodeur matériel HEVC détecté</string>
+    <string name="settings_hevc_wait">En attente de la vidéo</string>
+    <string name="settings_hevc_retry">Échec HEVC. Reconnexion en H.264…</string>
+    <string name="settings_hevc_fallback">Échec HEVC. Passage au H.264 effectué.</string>
+    <string name="settings_hevc_next">Modifications appliquées à la prochaine connexion.</string>
 </resources>

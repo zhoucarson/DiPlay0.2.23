@@ -161,8 +161,10 @@ object SettingsBackupCodec {
                 .filterKeys { policy.includes(it) }
                 .filterValues { it !is ByteArray }
                 .mapValues { it.value!! }
-            if (values.isEmpty()) continue
             val file = JSONObject()
+            // Missing keys merge on import, so encode Auto explicitly even on a fresh install.
+            if (name == "xcertplay_airplay" && "hevc_enabled" !in values) file.put("hevc_enabled", "auto")
+            if (values.isEmpty() && file.length() == 0) continue
             for ((key, value) in values) file.put(key, jsonValue(value))
             files.put(name, file)
         }
@@ -194,6 +196,11 @@ object SettingsBackupCodec {
                 val value = file.opt(key)
                 if (!policy.includes(key) || value === JSONObject.NULL) {
                     skipped++
+                    continue
+                }
+                if (name == "xcertplay_airplay" && key == "hevc_enabled" && value == "auto") {
+                    editor.remove(key)
+                    applied++
                     continue
                 }
                 val declared = policy.typeOf(key)

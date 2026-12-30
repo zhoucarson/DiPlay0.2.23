@@ -104,6 +104,7 @@ import com.shilapi.xcertplay.airplay.ScreenShapeSafeArea
 import com.shilapi.xcertplay.airplay.forTransport
 import com.shilapi.xcertplay.host.R
 import com.shilapi.xcertplay.location.AndroidCarPlayLocationProvider
+import com.shilapi.xcertplay.airplay.MainVideoEvent
 import com.shilapi.xcertplay.media.AndroidMediaSink
 import com.shilapi.xcertplay.media.CarPlayTouchMapper
 import com.shilapi.xcertplay.media.CarPlayVideoLayout
@@ -584,12 +585,14 @@ open class CarPlayHostActivity : ComponentActivity() {
     private var displayScaleTenths = CarPlayDisplayScale.DEFAULT_TENTHS
     private var uiScalePercent = CarPlayUiScale.DEFAULT
     private var displayDiagnosticAttempt: String? = null
-    private var hevcEnabled = true
+    private var hevcMode = HevcMode.AUTO
+    private val useSoftwareHevc get() = sessionHevc && hevcMode.useSoftware(hevcSoftwareDecoderEnabled)
     private var hevcSoftwareDecoderEnabled = false
     private val hevcDecoders by lazy { HevcSupport.decoders() }
     /** The codec a session asks for: the HEVC setting falls back to H.264 without a decoder for it (#727). */
     private val sessionHevc: Boolean
-        get() = HevcSupport.usable(hevcEnabled, hevcSoftwareDecoderEnabled, hevcDecoders)
+        get() = !CarPlayBackgroundSession.hevc.fallback &&
+            HevcSupport.usable(hevcMode, hevcSoftwareDecoderEnabled, hevcDecoders)
     private var advancedAudioChannelMappingSupported = false
     private var advancedAudioChannelMapping = false
     private var navigationStreamType = 14
@@ -1082,7 +1085,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         displayScaleTenths = CarPlayDisplayScale.sanitize((displayScalePercent + 5) / 10)
         // Size is now chosen only through CarPlaySize; ignore the canvas scale older builds stored.
         uiScalePercent = CarPlayUiScale.DEFAULT
-        hevcEnabled = AirPlayPersistence.loadHevcEnabled(this)
+        hevcMode = AirPlayPersistence.loadHevcMode(this)
         hevcSoftwareDecoderEnabled =
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
                 AirPlayPersistence.loadHevcSoftwareDecoderEnabled(this)
@@ -3479,27 +3482,9 @@ open class CarPlayHostActivity : ComponentActivity() {
             ).apply { topMargin = dp(16) },
         )
 
-        val hevcRow = DisplaySettingsSection.createHevcRow(
-            context = this,
-            checked = hevcEnabled,
-            theme = settingsOverlayTheme,
-        ) { checked ->
-            if (hevcEnabled == checked) return@createHevcRow
-            hevcEnabled = checked
-            appendLog(
-                "HEVC (H.265) ${if (hevcEnabled) "enabled" else "disabled"}; " +
-                    "applies when settings close",
-            )
-            updateResolutionMenu()
-        }
-        pageFor("advanced").addView(
-            hevcRow.rowView,
-            LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            ).apply { topMargin = dp(30) },
-        )
-
+        val advancedPage = pageFor("advanced")
+        val hevcStatus = menuText("", 16f, MENU_SECONDARY)
+        bindHevcStatus(hevcStatus, hevcDecoders)
         val softwareHevcRow = DisplaySettingsSection.createSoftwareHevcRow(
             context = this,
             checked = hevcSoftwareDecoderEnabled,
@@ -3513,8 +3498,19 @@ open class CarPlayHostActivity : ComponentActivity() {
             )
             updateResolutionMenu()
         }
+        softwareHevcRow.rowView.visibility = if (hevcMode == HevcMode.ON) View.VISIBLE else View.GONE
+        advancedPage.addView(
+            settingsChoiceRow("HEVC (H.265)", hevcOptions(this), hevcMode) { mode ->
+                hevcMode = mode
+                softwareHevcRow.rowView.visibility = if (mode == HevcMode.ON) View.VISIBLE else View.GONE
+                updateResolutionMenu()
+            },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                .apply { topMargin = dp(30) },
+        )
+        advancedPage.addView(hevcStatus)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            pageFor("advanced").addView(
+            advancedPage.addView(
                 softwareHevcRow.rowView,
                 LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
@@ -3873,8 +3869,10 @@ open class CarPlayHostActivity : ComponentActivity() {
         AirPlayPersistence.saveFps(this, fps)
         AirPlayPersistence.saveWidthPhysicalMm(this, widthPhysicalMm)
         AirPlayPersistence.savePhysicalSizeBasis(this, physicalSizeBasis)
-        AirPlayPersistence.saveHevcEnabled(this, hevcEnabled)
-        AirPlayPersistence.saveHevcSoftwareDecoderEnabled(this, hevcSoftwareDecoderEnabled)
+        AirPlayPersistence.saveHevcMode(this, hevcMode)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            AirPlayPersistence.saveHevcSoftwareDecoderEnabled(this, hevcSoftwareDecoderEnabled)
+        }
         AirPlayPersistence.saveManufacturer(this, manufacturer)
         AirPlayPersistence.saveModel(this, model)
         AirPlayPersistence.saveOemLabel(this, oemLabel)
@@ -3920,7 +3918,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         manualHotspotSsid,
         manualHotspotPassphrase, manualHotspotBand, manualHotspotChannel, manualHotspotSecurity,
         locationReportingEnabled, autoStartOnBoot, advancedAudioChannelMapping, displayScaleTenths,
-        displayScalePercent, fps, widthPhysicalMm, physicalSizeBasis, hevcEnabled,
+        displayScalePercent, fps, widthPhysicalMm, physicalSizeBasis, hevcMode,
         hevcSoftwareDecoderEnabled, manufacturer, model, oemLabel, debugLogsEnabled, rightHandDrive,
         carPlayDock, hideTopBar, hideBottomBar, temporarySystemBarsEnabled,
         safeAreaDrawOutside, mainDisplayDisableSafeArea, blackCornerRadiusDp,
@@ -5201,7 +5199,7 @@ open class CarPlayHostActivity : ComponentActivity() {
             "H.264"
         } else {
             getString(R.string.preview_transport_hevc, getString(
-                if (hevcSoftwareDecoderEnabled) R.string.preview_decoder_software else R.string.preview_decoder_hardware))
+                if (useSoftwareHevc) R.string.preview_decoder_software else R.string.preview_decoder_hardware))
         }
         val fullscreen = buildString {
             append(if (hideTopBar) getString(R.string.fullscreen_top_hidden) else getString(R.string.fullscreen_top_shown))
@@ -5255,23 +5253,22 @@ open class CarPlayHostActivity : ComponentActivity() {
 
     private fun decoderCanvasSupport(display: AirPlayDisplayConfig): CanvasSupport = try {
         val mime = if (sessionHevc) MediaFormat.MIMETYPE_VIDEO_HEVC else MediaFormat.MIMETYPE_VIDEO_AVC
-        // Match MediaCodec.createDecoderByType's first suitable decoder; do not silently force
-        // an enlarged stream through a software decoder on a slower head unit.
+        // For HEVC the sink tries the first hardware decoder before the remaining hardware candidates.
         val decoder = MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.firstOrNull {
-            !it.isEncoder && it.supportedTypes.any { type -> type.equals(mime, ignoreCase = true) }
+            !it.isEncoder && it.supportedTypes.any { type -> type.equals(mime, ignoreCase = true) } &&
+                (!sessionHevc || useSoftwareHevc || HevcSupport.isHardware(it))
         }
         if (decoder == null) {
             CanvasSupport(false, "no_decoder", "Decoder capability mime=$mime result=no_decoder")
         } else {
-            val hardware = if (Build.VERSION.SDK_INT >= 29) decoder.isHardwareAccelerated
-                else !decoder.name.startsWith("OMX.google.") && !decoder.name.startsWith("c2.android.")
+            val hardware = HevcSupport.isHardware(decoder)
             val video = decoder.getCapabilitiesForType(mime).videoCapabilities
             val sizeSupported = video?.isSizeSupported(display.widthPixels, display.heightPixels) == true
             val rateSupported = sizeSupported && video?.areSizeAndRateSupported(
                 display.widthPixels, display.heightPixels, display.fps.toDouble()) == true
             val reason = when {
                 !hardware -> "software_decoder"
-                sessionHevc && hevcSoftwareDecoderEnabled -> "software_hevc_selected"
+                useSoftwareHevc -> "software_hevc_selected"
                 video == null -> "no_video_capabilities"
                 !sizeSupported -> "canvas_dimensions_unsupported"
                 !rateSupported -> "frame_rate_unsupported"
@@ -5422,7 +5419,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         }
         val longPixels = maxOf(display.widthPixels, display.heightPixels)
         val square = if (CarPlayRotation.enabled(this) && !inSplitScreen) {
-            CarPlayRotation.squareSide(longPixels, CarPlayRotation.picture(this), sessionHevc, hevcSoftwareDecoderEnabled)
+            CarPlayRotation.squareSide(longPixels, CarPlayRotation.picture(this), sessionHevc, useSoftwareHevc)
         } else null
         val canvas = if (square == null) display else {
             // The square is drawn across the screen's long side whatever its pixel count, so it reports that
@@ -5458,17 +5455,15 @@ open class CarPlayHostActivity : ComponentActivity() {
             "surface=${size.width}x${size.height} resolution=${requestedResolutionPercent}% " +
             "base=${requestedResolutionDisplay.widthPixels}x${requestedResolutionDisplay.heightPixels} " +
             "candidate=${candidate.widthPixels}x${candidate.heightPixels} fps=$fps " +
-            "codec=${if (sessionHevc) "HEVC" else "H.264"} softwareHevc=$hevcSoftwareDecoderEnabled"
+            "codec=${if (sessionHevc) "HEVC" else "H.264"} softwareHevc=$useSoftwareHevc"
         val effectiveSummary = "Display effective percent=$uiScalePercent resolution=${displayScalePercent}% " +
             "canvas=${display.widthPixels}x${display.heightPixels} decision=${support.reason} " +
             "physical=${physical.widthMm}x${physical.heightMm}mm safeArea=${display.safeArea} " +
             "drawOutside=${display.safeAreaDrawOutside}"
         displayDiagnosticAttempt = DisplayDiagnosticSnapshot.begin(this, requestSummary, support.details, effectiveSummary)
         appendLog(requestSummary)
-        if (hevcEnabled && !sessionHevc) {
-            appendLog("HEVC is on, but no hardware decoder plays it (${hevcDecoders.joinToString { it.name }.ifEmpty { "none" }}); " +
-                "this session uses H.264")
-        }
+        appendLog("HEVC preference=$hevcMode hardware=${hevcDecoders.filter { it.hardware }.map { it.name }} " +
+            "requested=$sessionHevc fallback=${CarPlayBackgroundSession.hevc.fallback}")
         appendLog(support.details)
         appendLog(effectiveSummary)
         val carBluetoothAudio = AirPlayPersistence.loadCarBluetoothAudio(this)
@@ -5748,7 +5743,8 @@ open class CarPlayHostActivity : ComponentActivity() {
             surface = null,
             videoWidth = videoWidth,
             videoHeight = videoHeight,
-            preferSoftwareHevcDecoder = hevcSoftwareDecoderEnabled,
+            preferSoftwareHevcDecoder = useSoftwareHevc,
+            hardwareHevcDecoders = hevcDecoders.filter { it.hardware }.map { it.name },
             advancedAudioChannelMapping = advancedAudioChannelMapping,
             audioFocusEnabled = AirPlayPersistence.loadAudioFocusEnabled(this),
             audioFocusAutoYield = AirPlayPersistence.loadAudioFocusAutoYield(this),
@@ -5801,9 +5797,25 @@ open class CarPlayHostActivity : ComponentActivity() {
     private fun createMediaEngine(sink: AndroidMediaSink): CarPlayMediaEngine =
         CarPlayMediaEngine(
             sink = sink,
+            onMainVideo = { event, current -> CarPlayBackgroundSession.mainVideo(sink, event, current) },
             microphoneEnabled = microphoneAvailable,
             audioCaptureDirectory = audioCaptureDirectory(),
         )
+
+    internal fun onMainVideo(event: MainVideoEvent) {
+        if (shuttingDown.get() || handshakeResetInProgress) return
+        val connection = CarPlayBackgroundSession.hevc
+        when (event) {
+            is MainVideoEvent.Rendered -> connection.rendered(event)
+            is MainVideoEvent.HevcFailure -> {
+                if (pendingDisplaySize != null || resizeTouchSuppressed || activeDisplaySize == null ||
+                    !connection.beginFallback()) return
+                appendLog("HEVC failure=$event, reconnecting with H.264")
+                if (menuOpen) recoveryPendingAfterMenu = true
+                else restartCarPlay(getString(R.string.settings_hevc_retry))
+            }
+        }
+    }
 
     private fun createSessionListener(controllerGeneration: Int): AirPlaySessionListener =
         object : AirPlaySessionListener {
@@ -6137,7 +6149,7 @@ open class CarPlayHostActivity : ComponentActivity() {
                 "physical=${airPlayConfig.main.widthPhysicalMm}x" +
                 "${airPlayConfig.main.heightPhysicalMm}mm " +
                 "video=${if (airPlayConfig.hevc) "HEVC" else "H.264"} " +
-                "decoder=${if (airPlayConfig.hevc && hevcSoftwareDecoderEnabled) "software" else "hardware"} " +
+                "decoder=${if (airPlayConfig.hevc && useSoftwareHevc) "software" else "hardware"} " +
                 "microphone=${airPlayConfig.microphone} " +
                 "location=${if (config.locationReportingEnabled) "enabled" else "disabled"}" +
                 "${if (config.identification.vehicleSpeedEnabled) "+wheel-speed" else ""} " +
@@ -6150,7 +6162,7 @@ open class CarPlayHostActivity : ComponentActivity() {
                 "negotiated=${airPlayConfig.main.widthPixels}x${airPlayConfig.main.heightPixels} " +
                 "scale=${displayScalePercent}% " +
                 "hevc=${airPlayConfig.hevc} " +
-                "softwareHevc=${airPlayConfig.hevc && hevcSoftwareDecoderEnabled} " +
+                "softwareHevc=${airPlayConfig.hevc && useSoftwareHevc} " +
                 "microphone=${airPlayConfig.microphone} " +
                 "location=${config.locationReportingEnabled} " +
                 "mfi=${config.mfiTarget}",
@@ -7075,7 +7087,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         val decoders = MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos
             .filter { !it.isEncoder }
             .map { VideoDecoderInfo(it.name, it.supportedTypes.toList()) }
-        val mimes = listOfNotNull(MediaFormat.MIMETYPE_VIDEO_AVC, MediaFormat.MIMETYPE_VIDEO_HEVC.takeIf { hevcEnabled })
+        val mimes = listOfNotNull(MediaFormat.MIMETYPE_VIDEO_AVC, MediaFormat.MIMETYPE_VIDEO_HEVC.takeIf { sessionHevc })
         textureUnsafeDecoder(decoders, mimes)
     } catch (error: RuntimeException) {
         appendLog("Video decoder list unavailable: ${error.message}")
@@ -7374,6 +7386,7 @@ open class CarPlayHostActivity : ComponentActivity() {
                 if (active) {
                     if (displayTransitions) projectionWaiting?.waitForFrame()
                 } else {
+                    if (CarPlayBackgroundSession.isOwner(this)) CarPlayBackgroundSession.hevc.disconnected()
                     projectionWaiting?.presented()
                     clearIphoneCornerMask()
                 }
@@ -7809,6 +7822,17 @@ internal fun statusBarHiddenByAnotherWindow(display: CarPlaySessionDisplay, widt
 
 /** Process-local hand-off for keeping the CarPlay session alive while no Activity is visible. */
 internal object CarPlayBackgroundSession {
+    val hevc = HevcConnection()
+    private val videoHandler by lazy { Handler(Looper.getMainLooper()) }
+
+    // Resolve the owner after dispatch: a new host may have adopted the same live sink.
+    fun mainVideo(source: AndroidMediaSink, event: MainVideoEvent, current: () -> Boolean) {
+        videoHandler.post {
+            val host = synchronized(this) { if (source === sink) owner as? CarPlayHostActivity else null }
+            if (host != null && current()) host.onMainVideo(event)
+        }
+    }
+
     @Volatile var active = false
     @Volatile var callPopupReady = false
     /** The running session's hotspot: a host that adopts the session never saw its HotspotReady. */
@@ -7881,6 +7905,7 @@ internal object CarPlayBackgroundSession {
         if (expected != null && controller !== expected) return
         controller = null
         sink = null
+        if (keepOwner) hevc.disconnected() else hevc.ended()
         if (!keepOwner) { stopAction = null; owner = null }
         active = false
         callPopupReady = false
