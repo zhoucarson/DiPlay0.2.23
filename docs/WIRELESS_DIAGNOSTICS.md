@@ -1,5 +1,36 @@
 # Wireless startup diagnostics
 
+## Repeating a timing measurement
+
+Park the car. Keep the phone, firmware, transport, screen configuration, frame rate and
+video pacing fixed. Record the build and change one variable per comparison.
+Export the report immediately after each run. Extract one timestamped session log
+(`HH:mm:ss.SSS` lines) per file, then run `python scripts/session_timing.py diplay.log`.
+Keep the original reports private. The script prints only recognized milestones and metrics.
+
+1. Run ten cold starts with an already paired phone. Separately run ten reconnects
+   after interrupting and restoring the same link. Record the interruption and restoration
+   times. Count first frames within a fixed observation window (for example 90 seconds)
+   per user action, including actions that never reach a frame. Record any subsequent
+   disconnect within 60 seconds, the wireless startup budget's stability interval.
+   Keep manual retries separate.
+2. Compare the median and range of successful runs alongside the success count.
+   Each controller start increments `attempt`. Internal wireless restarts can repeat stages.
+   `elapsed_ms` starts at controller start, excluding earlier app launch and permission UI.
+   `since_retry_ms` starts at the first retry scheduling message and includes backoff.
+   A cancelled retry or manual restart needs separate review. Attempt 0 or NA means
+   the start is missing. Do not count a truncated log as a failure. Log timestamps
+   include callback scheduling and can be affected by system clock changes.
+3. On the same map, make ten isolated taps and three 20-second continuous pans.
+   Film finger and screen together at 120 fps or higher. Count frames from contact to
+   first corresponding visible response and multiply by 1000 / camera fps. For pans,
+   compare direction reversals and visible freezes. Keep taps and pans separate.
+   Compare main-screen five-second windows for HID send peak, arrival gaps, sender lag,
+   decode p90 and shown gaps. A zero sample count gives no touch latency measurement.
+   The touch probe times successful HID send start to a subsequent received frame.
+   It excludes input queueing and display time and cannot identify a causal frame.
+   Compare the video measurements independently of this proxy.
+
 When a wireless connection stalls, reproduce it once and export DiPlay's diagnostic report while it is still connecting. Startup observations are emitted immediately after Bonjour starts, every ten seconds, and at session activation or teardown. They observe the connection without changing its address family, handshake, timeouts or retries.
 
 The report includes:
